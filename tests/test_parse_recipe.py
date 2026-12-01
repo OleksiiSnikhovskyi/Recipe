@@ -254,14 +254,43 @@ def test_extract_recipe_replaces_hallucinated_steps(monkeypatch):
     assert "безпечну реконструкцію" in " ".join(result["warnings"])
 
 
-def test_explicit_ingredients_drop_weaker_egg_duplicate():
+def test_translated_title_is_not_overwritten_by_original_korean_title(monkeypatch):
+    monkeypatch.setattr(parse_recipe, "LLM_PROVIDER", "ollama")
+    monkeypatch.setattr(parse_recipe, "extract_recipe_ollama", lambda *_: {
+        "title": "Шоколадний торт", "ingredients": [], "steps": []})
+    result = parse_recipe.extract_recipe(
+        "Chocolate cake", {"title": "초콜릿 케이크 | Chocolate cake"},
+        {"source": "description_only", "text": ""})
+    assert result["title"] == "Шоколадний торт"
+    assert result["source"]["original_title"] == "초콜릿 케이크 | Chocolate cake"
+
+
+def test_separate_sugar_portions_survive_normalization():
+    portions = [
+        {"name": "цукор", "quantity": 100, "unit": "г", "notes": "тісто"},
+        {"name": "цукор", "quantity": 50, "unit": "г", "notes": "начинка"},
+        {"name": "цукор", "quantity": 50, "unit": "г", "notes": "друга начинка"},
+    ]
+    assert parse_recipe._dedupe_ingredients(portions) == portions
+    same = [{"name": "цукор", "quantity": 50, "unit": "г", "notes": ""}] * 2
+    assert parse_recipe._dedupe_ingredients(same) == same
+    explicit = parse_recipe.extract_explicit_ingredients_from_description(
+        "Рецепт: 50 г цукор; 50 г цукор; 100 г цукор; 200 г борошно"
+    )
+    assert [item["quantity"] for item in explicit[:3]] == [50, 50, 100]
+
+
+def test_explicit_ingredients_preserve_separate_egg_amounts():
     description = "Рецепт: Млинці: 4 яйця; 500 мл молока; яйце; 180 гр борошно."
 
     result = parse_recipe.extract_explicit_ingredients_from_description(description)
     deduped = parse_recipe._dedupe_ingredients(parse_recipe._normalize_ingredients(result))
 
     eggs = [item for item in deduped if item["name"].lower() in {"яйце", "яйця"}]
-    assert eggs == [{"name": "яйця", "quantity": 4.0, "unit": "шт", "notes": ""}]
+    assert eggs == [
+        {"name": "яйця", "quantity": 4.0, "unit": "шт", "notes": ""},
+        {"name": "яйце", "quantity": 1, "unit": "шт", "notes": ""},
+    ]
 
 
 def test_explicit_ingredients_default_missing_quantity_to_one_piece():

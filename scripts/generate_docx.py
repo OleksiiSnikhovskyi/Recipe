@@ -195,8 +195,14 @@ def _set_column_widths(table, widths_inches: list) -> None:
     table.autofit = False
     table.allow_autofit = False
     for row in table.rows:
+        seen = set()
         for index, width in enumerate(widths_inches):
-            row.cells[index].width = Inches(width)
+            cell = row.cells[index]
+            if cell._tc in seen:
+                continue
+            seen.add(cell._tc)
+            span = sum(other._tc is cell._tc for other in row.cells)
+            cell.width = Inches(sum(widths_inches[index:index + span]))
     for index, width in enumerate(widths_inches):
         table.columns[index].width = Inches(width)
 
@@ -212,6 +218,20 @@ def iter_ingredients(ingredients: Iterable[Dict[str, Any]]) -> Iterable[tuple]:
             item.get("unit", ""),
             item.get("notes", ""),
         )
+
+
+def ingredient_component(item: Any) -> str:
+    """Component headings are explicit data, separate from preparation notes."""
+    if not isinstance(item, dict):
+        return ""
+    component = str(item.get("component") or "").strip()
+    if component:
+        return component
+    legacy_labels = {"для тіста": "Тісто", "тісто": "Тісто", "для теста": "Тісто",
+                     "для начинки": "Начинка", "начинка": "Начинка",
+                     "для крему": "Крем", "крем": "Крем", "для крема": "Крем",
+                     "для глазурі": "Глазур", "для глазури": "Глазур"}
+    return legacy_labels.get(str(item.get("notes") or "").strip().lower(), "")
 
 
 def _nutrition_has_values(nutrition: Dict[str, Any]) -> bool:
@@ -237,13 +257,13 @@ def _add_thumbnail(doc: Document, thumbnail_url: str) -> None:
         paragraph = doc.add_paragraph()
         paragraph.alignment = WD_ALIGN_PARAGRAPH.CENTER
         run = paragraph.add_run()
-        run.add_picture(image, width=Inches(5.4))
+        run.add_picture(image, width=Inches(4.05))
     except Exception as exc:
         warning = doc.add_paragraph()
         warning.alignment = WD_ALIGN_PARAGRAPH.CENTER
         warning_run = warning.add_run(f"Фото не вдалося завантажити: {exc}")
         warning_run.italic = True
-        warning_run.font.size = Pt(9)
+        warning_run.font.size = Pt(14)
 
 
 def _add_video_qr(doc: Document, video_url: str) -> bool:
@@ -274,6 +294,8 @@ def generate_docx(recipe: Dict[str, Any]) -> bytes:
     """Generate DOCX document from recipe data."""
     doc = Document()
     section = doc.sections[0]
+    section.page_width = Inches(8.2677)
+    section.page_height = Inches(11.6929)
     section.top_margin = Inches(0.35)
     section.bottom_margin = Inches(0.65)
     section.left_margin = Inches(0.75)
@@ -281,7 +303,10 @@ def generate_docx(recipe: Dict[str, Any]) -> bytes:
 
     styles = doc.styles
     styles["Normal"].font.name = "Calibri"
-    styles["Normal"].font.size = Pt(11)
+    styles["Normal"].font.size = Pt(16)
+    styles["Normal"].paragraph_format.line_spacing = 1.15
+    for name in ("Heading 1", "Heading 2", "Heading 3"):
+        styles[name].font.size = Pt(18)
 
     title = recipe.get("title") or "Рецепт"
     category = recipe.get("category") or "Інше"
@@ -301,7 +326,7 @@ def generate_docx(recipe: Dict[str, Any]) -> bytes:
     subtitle.alignment = WD_ALIGN_PARAGRAPH.CENTER
     subtitle_run = subtitle.add_run(category)
     subtitle_run.bold = True
-    subtitle_run.font.size = Pt(12)
+    subtitle_run.font.size = Pt(16)
     subtitle_run.font.color.rgb = RGBColor(128, 96, 58)
 
     summary = doc.add_paragraph()
@@ -319,20 +344,43 @@ def generate_docx(recipe: Dict[str, Any]) -> bytes:
         add_heading(doc, "Опис", 2)
         doc.add_paragraph(str(recipe["description"]))
 
+    if recipe.get("review_warning"):
+        paragraph = doc.add_paragraph()
+        paragraph.add_run("Потребує перевірки: ").bold = True
+        paragraph.add_run(str(recipe["review_warning"]))
+
     add_heading(doc, "Інгредієнти", 2)
     if ingredients:
-        table = doc.add_table(rows=1, cols=4)
+        table = doc.add_table(rows=1, cols=2)
         table.style = "Table Grid"
-        headers = ["Інгредієнт", "Кількість", "Одиниця", "Примітки"]
+        headers = ["Інгредієнт", "Кількість"]
         for index, header in enumerate(headers):
             table.rows[0].cells[index].text = header
-        for name, quantity, unit, notes in iter_ingredients(ingredients):
+        previous_component = ""
+        for item in ingredients:
+            component = ingredient_component(item)
+            if component and component != previous_component:
+                heading_cell = table.add_row().cells[0]
+                heading_cell = heading_cell.merge(table.rows[-1].cells[1])
+                heading_run = heading_cell.paragraphs[0].add_run(component)
+                heading_cell.paragraphs[0].paragraph_format.keep_with_next = True
+                heading_run.bold = True
+                heading_run.font.size = Pt(18)
+            previous_component = component
+            name, quantity, unit, notes = next(iter(iter_ingredients([item])))
+            if component and isinstance(item, dict) and not item.get("component"):
+                notes = ""
             row = table.add_row().cells
-            row[0].text = str(name or "")
-            row[1].text = "" if quantity is None else str(quantity)
-            row[2].text = str(unit or "")
-            row[3].text = str(notes or "")
-        _set_column_widths(table, [3.2, 1.0, 0.9, 1.9])
+            row[0].text = str(name or "") + (f"\n{notes}" if notes else "")
+            amount = "не вказано" if quantity is None and not unit else str(quantity) if quantity is not None else ""
+            row[1].text = " ".join(part for part in (amount, str(unit or "")) if part)
+        content_width = (section.page_width - section.left_margin - section.right_margin) / Inches(1)
+        _set_column_widths(table, [content_width * 0.68, content_width * 0.32])
+        for row in table.rows:
+            for cell in row.cells:
+                for paragraph in cell.paragraphs:
+                    for run in paragraph.runs:
+                        run.font.size = Pt(16)
     else:
         doc.add_paragraph("Інгредієнти не вказані.")
 
@@ -373,7 +421,8 @@ def generate_docx(recipe: Dict[str, Any]) -> bytes:
             row[2].text = str(values.get("protein", ""))
             row[3].text = str(values.get("fat", ""))
             row[4].text = str(values.get("carbohydrates", ""))
-        _set_column_widths(table, [1.6, 1.35, 1.35, 1.35, 1.35])
+        content_width = (section.page_width - section.left_margin - section.right_margin) / Inches(1)
+        _set_column_widths(table, [content_width * 0.24] + [content_width * 0.19] * 4)
 
     add_heading(doc, "Джерело", 2)
     source_paragraph = doc.add_paragraph()
@@ -393,7 +442,7 @@ def generate_docx(recipe: Dict[str, Any]) -> bytes:
     generated_at = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
     footer_run = footer.add_run(f"Згенеровано: {generated_at}")
     footer_run.italic = True
-    footer_run.font.size = Pt(9)
+    footer_run.font.size = Pt(14)
 
     buffer = BytesIO()
     doc.save(buffer)

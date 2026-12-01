@@ -131,6 +131,10 @@ Rules:
 - `quantity` is a number or `null`.
 - `unit` is a string. Examples: `г`, `кг`, `мл`, `л`, `шт`, `ч. л.`, `ст. л.`, `за смаком`.
 - `notes` is a string, empty if not needed.
+- Optional `component` stores a heading such as `Тісто`, `Макова начинка` or
+  `Крем`. Print it once above that component's ingredients. Keep preparation
+  details in `notes`. Preserve separate ingredient portions across components,
+  including repeated equal amounts of sugar, eggs or flour.
 
 ## Steps
 

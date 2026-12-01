@@ -415,15 +415,10 @@ def extract_explicit_ingredients_from_description(description: str) -> List[Dict
     fragments = re.split(r"[;•\n]+", body)
 
     ingredients = []
-    seen = set()
     for fragment in fragments:
         item = _parse_ingredient_fragment(fragment)
         if not item:
             continue
-        key = (item["name"].lower(), item["quantity"], item["unit"])
-        if key in seen:
-            continue
-        seen.add(key)
         ingredients.append(item)
 
     return ingredients
@@ -451,23 +446,28 @@ def _ingredient_identity(item: Dict[str, Any]) -> str:
 
 
 def _dedupe_ingredients(ingredients: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
-    """Drop weaker duplicates, e.g. a blank 'яйце' when '4 яйця' exists."""
-    best_by_name = {}
-    order = []
+    """Preserve separate portions, including equal amounts for dough/filling.
+
+    Only discard a context-free, unquantified mention when a quantified
+    equivalent exists. A repeated name alone is never proof of duplication.
+    """
+    quantified = {
+        (_ingredient_identity(item), _text_or_empty(item.get("unit")).lower())
+        for item in ingredients
+        if item.get("quantity") is not None and not item.get("notes") and not item.get("component")
+    }
+    result = []
     for item in ingredients:
         identity = _ingredient_identity(item)
         if not identity:
             continue
-        if identity not in best_by_name:
-            best_by_name[identity] = item
-            order.append(identity)
+        unit = _text_or_empty(item.get("unit")).lower()
+        if item.get("quantity") is None and not item.get("notes") and not item.get("component") and (
+            (identity, unit) in quantified or (not unit and any(name == identity for name, _ in quantified))
+        ):
             continue
-        current = best_by_name[identity]
-        current_score = _ingredient_quality_score([current])
-        candidate_score = _ingredient_quality_score([item])
-        if candidate_score > current_score:
-            best_by_name[identity] = item
-    return [best_by_name[identity] for identity in order]
+        result.append(item)
+    return result
 
 
 def _prefer_explicit_ingredients(
@@ -563,6 +563,7 @@ def _normalize_ingredients(value: Any) -> list:
             "quantity": _number_or_none(item.get("quantity")),
             "unit": _text_or_empty(item.get("unit")),
             "notes": _text_or_empty(item.get("notes")),
+            **({"component": _text_or_empty(item["component"])} if item.get("component") else {}),
         })
     return [item for item in normalized if item["name"]]
 
@@ -652,6 +653,7 @@ def normalize_recipe(
         "tags": recipe.get("tags") if isinstance(recipe.get("tags"), list) else [],
         "warnings": recipe.get("warnings") if isinstance(recipe.get("warnings"), list) else [],
         "source": {
+            "original_title": video_metadata.get("title") or source.get("original_title"),
             "video_id": video_metadata.get("video_id") or source.get("video_id"),
             "video_url": video_metadata.get("video_url") or source.get("video_url"),
             "youtube_channel": video_metadata.get("youtube_channel") or source.get("youtube_channel"),
@@ -705,6 +707,7 @@ Rules:
 8. Steps must describe actual cooking actions only; remove greetings, channel promos, and social links
 9. Keep the description short: 1-2 Ukrainian sentences about the dish, not the raw YouTube description
 10. Nutrition values must be null unless explicitly present in the source
+11. Keep separate ingredient entries for dough, filling, cream, glaze and topping. Record the component heading in the optional ingredient field "component"; use "notes" only for preparation details. Never merge repeated ingredients across components, even when quantities are equal.
 
 Valid categories: Перші страви, Другі страви, Салати, Закуски, Випічка, Десерти, Напої, Інше
 
@@ -889,8 +892,13 @@ def extract_recipe(
         normalized["ingredients"],
         explicit_ingredients,
     )
-    if _text_or_empty(video_metadata.get("title")):
-        normalized["title"] = _text_or_empty(video_metadata.get("title"))
+    original_title = _text_or_empty(video_metadata.get("title"))
+    # Keep the trusted Cyrillic source title where applicable, but never
+    # overwrite a Ukrainian translation with an East Asian/Latin-only title.
+    if re.search(r"[А-Яа-яІіЇїЄєҐґ]", original_title) and not re.search(
+        r"[\u3400-\u9fff\u3040-\u30ff\uac00-\ud7af]", original_title
+    ):
+        normalized["title"] = original_title
     if not normalized["description"]:
         normalized["description"] = _text_or_empty(video_metadata.get("title")) or normalized["title"]
     if _steps_have_unsupported_foods(normalized["steps"], normalized["ingredients"], source_text):

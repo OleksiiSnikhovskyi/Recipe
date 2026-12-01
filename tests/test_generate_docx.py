@@ -1,5 +1,6 @@
 import importlib.util
 from pathlib import Path
+from io import BytesIO
 
 from docx import Document
 
@@ -89,3 +90,19 @@ def test_recipe_from_db_row_merges_structured_columns():
     assert recipe["ingredients"][0]["name"] == "Вода"
     assert recipe["steps"][0]["instruction"] == "Закипʼятити воду"
     assert recipe["source"]["video_id"] == "abc123"
+
+
+def test_ingredients_have_one_heading_per_component_and_keep_both_sugars():
+    recipe = sample_recipe()
+    recipe["ingredients"] = [
+        {"name": "Цукор", "quantity": 100, "unit": "г", "component": "Тісто"},
+        {"name": "Борошно", "quantity": 200, "unit": "г", "component": "Тісто"},
+        {"name": "Цукор", "quantity": 50, "unit": "г", "component": "Начинка"},
+    ]
+    document = Document(BytesIO(generate_docx.generate_docx(recipe)))
+    rows = document.tables[0].rows
+    assert [row.cells[0].text for row in rows] == [
+        "Інгредієнт", "Тісто", "Цукор", "Борошно", "Начинка", "Цукор"]
+    assert rows[2].cells[1].text == "100 г"
+    assert rows[5].cells[1].text == "50 г"
+    assert document.styles["Normal"].font.size.pt == 16
