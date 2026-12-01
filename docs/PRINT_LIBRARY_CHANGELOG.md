@@ -1,6 +1,6 @@
 # Recipe print library — cumulative change log
 
-Document family: `RECIPE-PRINT-LIBRARY`. Current revision: **R001**, 2026-12-01
+Document family: `RECIPE-PRINT-LIBRARY`. Current revision: **R002**, 2026-12-01
 (Europe/Kyiv), **internal review, not published**. Working DOCX and matching
 PDF per recipe: `output/readability-20261201/rendered/<recipe_id>/`.
 
@@ -93,3 +93,54 @@ exact changes before applying them. Keep existing filenames/share URLs.
 The main N10 checkout was already on another project's dirty branch; leave
 its unrelated work intact and update the Recipe gitlink through its own PR
 once that checkout is free.
+
+## R002 — Miledy pilot and one source-verified fraction correction
+
+2026-12-01 Europe/Kyiv; internal review, not published. Owner reported Miledy
+available and explicitly authorized its use for this processing. Fourteen
+new source descriptions were archived in one official YouTube API request:
+next ten recipes1021–1012 and four East Asian titles1000,999,997,995.
+R001 files and ZIPs are preserved unchanged.
+
+Miledy reachable; qwen3:14b was85% GPU resident, ~1GiB GPU free; coordinator
+failed, legacy GBEF inactive, recognized model-client preflight clear.
+Normal residency preflight refused before extraction. A single explicit
+GPU+CPU request used the existing model, no forced reload/unload, no service,
+schedule, account/model default or production change. USAGE569prompt +1236
+completion =1805tokens,66.145seconds evaluation. Outcome **DISCARDED**:
+model represented1/4 as quantity1 with unit"/4…",1/2 as quantity1 with
+unit"/2…", mixed Russian/Ukrainian and merged pepper into salt notes.
+All exact source quotes passed membership; that alone did not validate
+quantities or language. No discarded model content was applied or silently
+repaired into an accepted candidate.
+
+Primary source check independently confirmed recipe1021 parsley quantity
+must be0.25cups rather than stored1cup: exact source span
+`1/4стакана нарезанной зелени петрушки`. Only that field is corrected in the
+new local working DOCX/PDF; the other fields are retained, not newly verified.
+The author description contains a short ingredients list and baking settings,
+not evidence for every previously generated cooking action.
+
+Live UTC was checked after the first pilot:22:09UTC, within the protected
+n8n22:00–01:00UTC reserve. Further inference was stopped; no claim that the
+pilot respected that time boundary. Next batches must check live UTC BEFORE
+the first request as well as current jobs/residency; do not rely on an expired
+allocation or absence of recognized local clients. Thirteen prepared prompts
+remain unprocessed; no worker/timer was activated or scheduled.
+
+Artifacts under `output/source-review-20261201-R002/`:
+- `1021-ovocheva-zapikanka-R002.pdf`, SHA-256 `71b46475fba61f56ae8e18c4b0d6433d6b0e18b90d9775f22d809ff2b6976d12`.
+- `Recipe-print-R002.zip`, SHA-256 `3471edc8b6cba06c532c21983224182d23ea9fc2b57502d8e0dc7148183112ec`:935PDFs plus
+  baseline screening CSV; only1021changed,934PDFs byte-identical toR001.
+- `sources.json`, SHA-256 `599789e8f013bde912606b3066d6bb75e46578a81f9fa5b1c33b7fb420511bfd`.
+- `reviewed-patches.json`, SHA-256 `1a76ed2f72f9be86aca90c6c7cb0b867aed5007b4f7d69c9d6be38aa6a4b6689`.
+- `pilot-receipt.json`, SHA-256 `5e80d2e736fde5adbda1007d9a41e8f9fa894382e8db4e9c263303979e8cb938` records discarded
+  output, USAGE, source binding and the independent confirmed correction.
+
+Checks: generated PDF text/font check passed, minimum14pt; DOCX/PDF hashes
+recorded, new ZIP CRC passed. No application code changed, no additional
+implementation tests required; prior31tests remain the code baseline.
+Nextcloud, database, service activation and publication remain pending the
+separate owner confirmation recorded inR001. Do not rerun the rejected upload
+without that authorization. The R002 patch is a separate candidate and has
+not been merged into the R001 publisher's input directory.
