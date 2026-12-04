@@ -12,6 +12,10 @@ assert SPEC.loader is not None
 SPEC.loader.exec_module(generate_docx)
 
 
+def ingredient_table(document):
+    return next(table for table in document.tables if table.cell(0, 0).text == "Інгредієнт")
+
+
 def sample_recipe():
     return {
         "title": "Борщ український",
@@ -100,7 +104,7 @@ def test_ingredients_have_one_heading_per_component_and_keep_both_sugars():
         {"name": "Цукор", "quantity": 50, "unit": "г", "component": "Начинка"},
     ]
     document = Document(BytesIO(generate_docx.generate_docx(recipe)))
-    rows = document.tables[0].rows
+    rows = ingredient_table(document).rows
     assert [row.cells[0].text for row in rows] == [
         "Інгредієнт", "Тісто", "Цукор", "Борошно", "Начинка", "Цукор"]
     assert rows[2].cells[1].text == "100 г"
@@ -116,7 +120,7 @@ def test_source_quantity_range_prints_in_amount_column_without_guessing():
         {"name": "Сіль", "quantity": 0, "unit": "г", "notes": ""},
     ]
     document = Document(BytesIO(generate_docx.generate_docx(recipe)))
-    rows = document.tables[0].rows
+    rows = ingredient_table(document).rows
     assert rows[1].cells[1].text == "50-100 г"
     assert rows[1].cells[0].text == "Цукор"
     assert rows[2].cells[0].text == "Олія\nза смаком"
@@ -132,7 +136,62 @@ def test_ranges_keep_preparation_notes_and_thirds_stay_readable():
          "notes": "кількість у джерелі: 5-10; Для розкачування"},
         {"name": "Сіль", "quantity": 1 / 3, "unit": "ч. л."},
     ]
-    rows = Document(BytesIO(generate_docx.generate_docx(recipe))).tables[0].rows
+    rows = ingredient_table(Document(BytesIO(generate_docx.generate_docx(recipe)))).rows
     assert rows[1].cells[0].text == "Борошно\nДля розкачування"
     assert rows[1].cells[1].text == "5-10 г"
     assert rows[2].cells[1].text == "1/3 ч. л."
+
+
+def test_compact_prose_preserves_16pt_ingredients_and_top_qr():
+    recipe = sample_recipe()
+    recipe['transcription']['warning'] = 'captions: missing module'
+    doc = Document(BytesIO(generate_docx.generate_docx(recipe, body_font_pt=14)))
+    assert doc.styles['Normal'].font.size.pt == 14
+    assert doc.paragraphs[0].runs[0].font.size.pt == 18
+    table = ingredient_table(doc)
+    assert all(run.font.size.pt == 16 for row in table.rows for cell in row.cells
+               for paragraph in cell.paragraphs for run in paragraph.runs)
+    assert 'QR-код відео' in doc.tables[0].cell(0, 1).text
+    assert 'Джерело' not in [p.text for p in doc.paragraphs]
+    assert 'Згенеровано:' in doc.sections[0].footer.paragraphs[0].text
+    assert not any('Згенеровано:' in p.text or 'captions:' in p.text for p in doc.paragraphs)
+
+
+def test_compact_description_keeps_essential_notes_and_print_overrides_are_separate():
+    assert generate_docx.compact_description('Ніжний та смачний пиріг.') == ''
+    assert generate_docx.compact_description('Форма 24 см. Оберіть один варіант.')
+    assert generate_docx.compact_description('Безглютеновий варіант. Залиште на ніч.')
+    assert generate_docx.compact_description('Додайте половину склянки води.')
+    recipe = sample_recipe()
+    recipe['_print_title'] = 'Борщ'
+    recipe['_print_description'] = 'Важлива примітка'
+    recipe['servings'] = None
+    recipe['prep_time_minutes'] = None
+    recipe['cook_time_minutes'] = None
+    doc = Document(BytesIO(generate_docx.generate_docx(recipe)))
+    assert doc.paragraphs[0].text == 'Борщ'
+    assert 'Важлива примітка' in [p.text for p in doc.paragraphs]
+    assert 'не вказано' not in doc.tables[0].cell(0, 0).text
+    assert recipe['title'] == 'Борщ український'
+
+
+def test_ingredient_row_pagination_flags_are_idempotent():
+    from docx.oxml.ns import qn
+    row = Document().add_table(rows=1, cols=1).rows[0]
+    for _ in range(2):
+        generate_docx._forbid_row_split(row)
+        generate_docx._repeat_header(row)
+    properties = row._tr.get_or_add_trPr()
+    assert len(properties.findall(qn('w:cantSplit'))) == 1
+    assert len(properties.findall(qn('w:tblHeader'))) == 1
+
+
+def test_only_known_technical_placeholder_is_compacted_without_source_mutation():
+    import copy
+    steps = [{"instruction": "Кроки, запропоновані LLM, містили інгредієнти, яких немає у джерелі, і були відхилені. Спосіб приготування потрібно дописати вручну з джерела. Інгредієнти: Цукор, Борошно."},
+             {"instruction": "Випікайте при 180 °C 45 хвилин.", "notes": "Не відкривайте духовку."}]
+    original = copy.deepcopy(steps)
+    compacted = generate_docx.compact_steps(steps)
+    assert steps == original
+    assert compacted[0]['instruction'] == 'Спосіб приготування потребує звірки з оригіналом.'
+    assert compacted[1] == steps[1]

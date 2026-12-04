@@ -1,12 +1,13 @@
 # Recipe print library — cumulative change log
 
-Document family: `RECIPE-PRINT-LIBRARY`. Current revision: **R005**, 2026-12-04 UTC.
-Working source: structured `recipe_db` rows; original OneDrive source text remains
-unchanged. Current per-recipe DOCX/PDF paths and hashes:
-`output/full-audit-20261204-R005/final-renders.json`. Current complete pack:
-`output/full-audit-20261204-R005/Recipe-print-R005.zip` (937 PDFs).
-Existing 931 Nextcloud destinations retained; six originally unlinked rows stay
-local. Previous R001–R004 and the first published R005 edition remain preserved.
+Document family: `RECIPE-PRINT-LIBRARY`. Current revision: **R006**, 2026-12-04 UTC.
+Status: published to existing destinations under the owner's implementation instruction;
+final edition not yet separately owner-reviewed. Working source: unchanged canonical
+`recipe_db` rows plus reviewed print-only overrides in `output/compact-print-20261204-R006/print-overrides.json`.
+Current paths/hashes: `output/compact-print-20261204-R006/final-renders.json`.
+Current full pack: `output/compact-print-20261204-R006/Recipe-print-R006.zip` (937 PDFs).
+Existing 931 Nextcloud destinations retained; six previously unlinked rows stay local.
+Previous editions, including the owner-shown R005 pack, remain unchanged.
 
 ## R001 — readable print and source-checked newest ingredients
 
@@ -341,3 +342,73 @@ is included in both packs. Final full pack: `Recipe-print-R005.zip`;
 60 corrected PDFs: `Recipe-corrected-60-R005.zip`.
 
 Final full-pack SHA256: `fc4ee43b72d183dc2b22776369629dd4ac82b94764c8e84c1f6dd31e450e5efa`; 1952 pages.
+
+## R006 — compact title/header and adaptive readable prose
+
+2026-12-04 UTC. Baseline: R005 `output/full-audit-20261204-R005/Recipe-print-R005.zip`,
+SHA256 `fc4ee43b72d183dc2b22776369629dd4ac82b94764c8e84c1f6dd31e450e5efa`.
+Fresh937-row snapshot, verified pg_dump and original document archive precede writes.
+The owner approved the compact plan and then instructed “Please implement the plan.”
+Accepted refinement: ingredients always16pt; long-recipe description AND preparation
+steps may use14pt, title18pt; two pages is a goal, not permission to omit content.
+
+Changes: borderless top block puts QR beside the preserved4.05in photo (or beside
+metadata when no photo). Channel belowQR, date in true footer, empty time/serving
+fields and bottom source block omitted. Smaller paragraph gaps, repeating ingredient
+header and no split within an ingredient row. All133shortened titles/681description
+changes are print-only; original title/description/recipe_text remain inDB. Critical
+sizes, alternatives, source discrepancies and author corrections retained; source
+introductory advertising and technical transcription errors omitted.100known parser
+bookkeeping placeholders with duplicated ingredients became one concise source-gap
+notice; all genuine instructions and their timing/temperature/notes remain unchanged.
+
+Every recipe first rendered at16pt prose. Only the51over-two-page recipes got
+14pt-prose candidates; ingredient cells/notes remained16pt. Final: 898recipes on1–2pages,
+39long exceptions, 1500pages total vs1952before; zero page regressions.
+The exception CSV identifies every remaining long recipe. No clipping, arbitrary
+truncation, ingredient shrinking or invented preparation was used to enforce a limit.
+
+Publication:931existing DOCX/PDF pairs replaced with existing filenames/URLs,
+If-Match and byte SHA256 readback. Six previously unlinked IDs866,865,862,858,857,856
+remain LOCAL_ONLY. Remote bytes must also match the previous local edition before
+PUT, so a manual remote edit predating GET cannot be overwritten as a stale baseline.
+All937DB paths updated; every other canonical field, URL and processed flag unchanged.
+All output paths normalized to absolute paths with unchanged file hashes; a regression
+test checks opening them from another working directory. Original render input bindings
+and path-normalization receipt retained rather than fabricating a new generation.
+
+Validation: **62 tests passed**; full old/new ingredient table comparison permits only
+exact source-range relocation and equivalent numeric representation (e.g.1.0→1,
+float third→1/3), no ingredient/quantity/unit loss. All genuine method steps preserved.
+All Word ingredient runs16pt, and actual PDF ingredient tables checked separately in
+all51compact-prose files. Every PDF nonempty, minimum alphabetic font14pt; all file
+hashes and final DB paths verified. All427QRdecoded from rendered PDF by OpenCV
+standard/Aruco detectors; physical paper scan not performed. Pilot visual review covered
+Matilda/Mozart, missing-photo/no-video cases, complex cakes and large menus. ZIP CRC passed.
+
+Photo-count correction: full old/new inventory contains **733photo occurrences**
+(728unique payloads), byte- and dimension-identical in both editions. Earlier689was not
+a complete count of all photo occurrences. No photos were added or removed byR006;
+photo width remains4.05in, preserving the prior25%width reduction.
+
+Local delegation, sequential on MiledyCPU after UTC/job guard: qwen3-coder:30b319tokens,
+cantSplit helper KEPT after AST/repeated-call review; non-idempotent header draft
+DISCARDED and independently implemented/tested. qwen3:14b4233tokens title draft
+DISCARDED wholesale (invented apple in banana recipe988, garbled/mixed language,
+missing key qualifiers). Final names independently normalized from original labels
+and source excerpts; rejected wording was not repaired and relabeled KEPT. Total4552
+USAGE tokens, no savings percentage claimed. Stop further lexical attempts after
+repeated quality failures. GPU unknown error; explicit CPU used, no unloading of
+other models, service/default/schedule changes or public-AI source processing.
+Markiz performed document conversion, source-preservation checks and publication.
+
+No active recipe services or n8n workflows restarted/activated, no new shares or
+notifications. Full source verification remains50written ingredient lists, with887
+still open; pagination/title cleanup does not create a new factual approval.
+
+Private artifacts: `output/compact-print-20261204-R006/` contains baseline/backups,
+print overrides and display-change review, model receipts, generation/source bindings,
+validation receipts, local/remote original archives, publication journal and DB readback.
+`release-artifacts.json` binds delivered artifacts by filename/size/SHA256.
+`Recipe-print-R006.zip`: **47527b95b124a84210b5a2a1e3fab8d4deca9d99afe625ce0bbc48bf9d417978**; `publication-and-review-status.csv` and
+`over-two-pages.csv` are included. Single current pointer above; R005 retained intact.

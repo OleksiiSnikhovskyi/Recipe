@@ -92,13 +92,14 @@ def backup(rows, root, output):
     (output / "original-documents-manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2))
 
 
-def render(row, review, root, output, photo_map, youtube_map, convert=True):
+def render(row, review, root, output, photo_map, youtube_map, convert=True,
+           body_font_pt=16, print_overrides=None):
     recipe = generate_docx.recipe_from_db_row(row)
     serious = {"missing_ingredients", "unstructured_ingredients", "untranslated_east_asian_text",
                "missing_steps", "incomplete_steps"}
     partial_review = bool(review and str(review.get("scope", "")).startswith("TARGETED_"))
     if (not review or partial_review) and serious.intersection(audit(row)["flags"]):
-        recipe["review_warning"] = "збережений рецепт неповний або розібраний ненадійно. Перед приготуванням звірте інгредієнти, їх кількість і кроки з оригінальним джерелом."
+        recipe["review_warning"] = "Неповний рецепт: перед приготуванням звірте склад і кроки з оригіналом."
     if review:
         if not review.get("source_sha256") or not review.get("evidence"):
             raise ValueError("Review requires source hash and evidence")
@@ -108,6 +109,9 @@ def render(row, review, root, output, photo_map, youtube_map, convert=True):
         for key in ("servings", "cook_time_minutes", "prep_time_minutes", "total_time_minutes"):
             if key in review:
                 recipe[key] = review[key]
+    for key in ("title", "description"):
+        if print_overrides and key in print_overrides:
+            recipe["_print_" + key] = print_overrides[key]
     recipe["source"]["thumbnail_url"] = recipe["source"].get("thumbnail_url") or photo_map.get(row["id"], "")
     recipe["source"]["video_url"] = youtube_map.get(row["id"]) or recipe["source"].get("video_url", "")
     if not str(recipe["source"]["video_url"]).startswith(("https://www.youtube.com/", "https://youtu.be/")):
@@ -128,9 +132,11 @@ def render(row, review, root, output, photo_map, youtube_map, convert=True):
             cached.write_bytes(part.blob)
             recipe["source"]["thumbnail_url"] = str(cached)
     folder = output / "rendered" / str(row["id"])
-    generated = generate_docx.write_docx(recipe, folder)
+    generated = (generate_docx.write_docx(recipe, folder) if body_font_pt == 16 else
+                 generate_docx.write_docx(recipe, folder, body_font_pt=body_font_pt))
     if not convert:
-        return {"id": row["id"], "reviewed": bool(review), "docx": generated["docx_path"]}
+        return {"id": row["id"], "reviewed": bool(review), "docx": generated["docx_path"],
+                "body_font_pt": body_font_pt}
     pdf = pdf_converter.convert_docx_to_pdf(generated["docx_path"])
     return validate_pdf({"id": row["id"], "reviewed": bool(review), "docx": generated["docx_path"]}, pdf)
 

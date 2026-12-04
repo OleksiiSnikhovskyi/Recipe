@@ -284,7 +284,7 @@ def _add_thumbnail(doc: Document, thumbnail_url: str) -> None:
         warning_run.font.size = Pt(14)
 
 
-def _add_video_qr(doc: Document, video_url: str) -> bool:
+def _add_video_qr(doc, video_url: str) -> bool:
     if not video_url:
         return False
     try:
@@ -299,6 +299,7 @@ def _add_video_qr(doc: Document, video_url: str) -> bool:
         paragraph.alignment = WD_ALIGN_PARAGRAPH.CENTER
         caption = paragraph.add_run("QR-код відео")
         caption.bold = True
+        caption.font.size = Pt(14)
 
         qr_paragraph = doc.add_paragraph()
         qr_paragraph.alignment = WD_ALIGN_PARAGRAPH.CENTER
@@ -308,8 +309,99 @@ def _add_video_qr(doc: Document, video_url: str) -> bool:
         return False
 
 
-def generate_docx(recipe: Dict[str, Any]) -> bytes:
+def _forbid_row_split(row):
+    # Bounded local-model helper, independently checked for idempotence.
+    from docx.oxml import OxmlElement
+    from docx.oxml.ns import qn
+    properties = row._tr.get_or_add_trPr()
+    if properties.find(qn("w:cantSplit")) is None:
+        properties.append(OxmlElement("w:cantSplit"))
+
+
+def _repeat_header(row):
+    from docx.oxml import OxmlElement
+    from docx.oxml.ns import qn
+    properties = row._tr.get_or_add_trPr()
+    if properties.find(qn("w:tblHeader")) is None:
+        properties.append(OxmlElement("w:tblHeader"))
+
+
+def compact_description(text):
+    """Omit optional introductions; retain potentially operational information.
+
+    Original text remains in the recipe source. Exact reviewed display overrides
+    may remove audit bookkeeping while keeping its cooking-relevant facts.
+    """
+    text = str(text or "").strip()
+    important = (r"\d|не вказ|уточ|супереч|джерел|варіант|альтернатив|замість|обері|або|без "
+                 r"|безглют|безлакт|веган|вегетар|пісн|дієтич|потріб|обов.яз|повин|перед "
+                 r"|тільки|лише|ніч|доб[аиу]|годин|хвилин|температ|градус|порці|розмір"
+                 r"|полов|пакет|пачк|склян|ложк|чашк|дрібк|щіп|настою|вистою|відпоч|залиш|вжив"
+                 r"|розігр|випік|запік|нагр|варит|смаж|охолод|зберіг|відцідж|форм|пропорц"
+                 r"|співвідн|відмір|кільк|крок|зміш|дода|розтоп|не указан|источник|вместо|выбер"
+                 r"|либо|или |разогр|выпек|запек|варить|жар|охлад|хран|соотнош|колич|шаг|смеш|добав|растоп")
+    return text if re.search(important, text, re.I) else ""
+
+
+def compact_steps(steps):
+    """Replace only the known parser bookkeeping placeholder, never actions."""
+    result = []
+    pattern = (r"^Кроки, запропоновані LLM, містили інгредієнти, яких немає у джерелі, "
+               r"і були відхилені\. Спосіб приготування потрібно дописати вручну з джерела\. "
+               r"Інгредієнти: .+$")
+    for step in steps:
+        text = step.get("instruction", "") if isinstance(step, dict) else str(step)
+        if re.fullmatch(pattern, text, flags=re.DOTALL):
+            text = "Спосіб приготування потребує звірки з оригіналом."
+            step = {**step, "instruction": text} if isinstance(step, dict) else text
+        result.append(step)
+    return result
+
+
+def _add_top_block(doc, section, recipe, source, category):
+    from docx.oxml import OxmlElement
+    from docx.oxml.ns import qn
+    table = doc.add_table(rows=1, cols=2)
+    width = (section.page_width - section.left_margin - section.right_margin) / Inches(1)
+    _set_column_widths(table, [width * .75, width * .25])
+    borders = OxmlElement("w:tblBorders")
+    for edge in ("top", "left", "bottom", "right", "insideH", "insideV"):
+        element = OxmlElement("w:" + edge)
+        element.set(qn("w:val"), "nil")
+        borders.append(element)
+    table._tbl.tblPr.append(borders)
+    left, right = table.rows[0].cells
+    # Reuse the mandatory empty paragraph rather than adding blank lines.
+    left.paragraphs[0].text = category
+    pieces = []
+    if recipe.get("servings"):
+        pieces.append(f"Порцій: {recipe['servings']}")
+    for key, label in (("prep_time_minutes", "Підготовка"), ("cook_time_minutes", "Приготування")):
+        if recipe.get(key):
+            pieces.append(f"{label}: {format_minutes(recipe[key])}")
+    if pieces:
+        left.add_paragraph(" | ".join(pieces))
+    _add_thumbnail(left, source.get("thumbnail_url", ""))
+    url = source.get("video_url", "")
+    if url and not _add_video_qr(right, url):
+        right.add_paragraph("Відео: " + url)
+    channel = source.get("youtube_channel")
+    if channel and channel != "Unknown":
+        right.add_paragraph(str(channel))
+    for cell in (left, right):
+        empty = cell.paragraphs[0]
+        if not empty.text and not empty._p.xpath(".//w:drawing") and len(cell.paragraphs) > 1:
+            empty._p.getparent().remove(empty._p)
+        for paragraph in cell.paragraphs:
+            paragraph.paragraph_format.space_after = Pt(2)
+            for run in paragraph.runs:
+                run.font.size = Pt(14)
+
+
+def generate_docx(recipe: Dict[str, Any], body_font_pt: int = 16) -> bytes:
     """Generate DOCX document from recipe data."""
+    if body_font_pt not in (14, 16):
+        raise ValueError("Recipe body font must be 14 or 16 pt")
     doc = Document()
     section = doc.sections[0]
     section.page_width = Inches(8.2677)
@@ -321,46 +413,34 @@ def generate_docx(recipe: Dict[str, Any]) -> bytes:
 
     styles = doc.styles
     styles["Normal"].font.name = "Calibri"
-    styles["Normal"].font.size = Pt(16)
-    styles["Normal"].paragraph_format.line_spacing = 1.15
+    styles["Normal"].font.size = Pt(body_font_pt)
+    styles["Normal"].paragraph_format.line_spacing = 1.1
+    styles["Normal"].paragraph_format.space_after = Pt(3)
     for name in ("Heading 1", "Heading 2", "Heading 3"):
         styles[name].font.size = Pt(18)
+        styles[name].paragraph_format.space_before = Pt(6)
+        styles[name].paragraph_format.space_after = Pt(3)
+        styles[name].paragraph_format.keep_with_next = True
 
-    title = recipe.get("title") or "Рецепт"
+    title = recipe.get("_print_title") or recipe.get("title") or "Рецепт"
     category = recipe.get("category") or "Інше"
     source = _as_dict(recipe.get("source"))
     nutrition = _as_dict(recipe.get("nutrition"))
     ingredients = _as_list(recipe.get("ingredients"))
-    steps = _as_list(recipe.get("steps"))
+    steps = compact_steps(_as_list(recipe.get("steps")))
 
     title_paragraph = doc.add_paragraph()
+    title_paragraph.paragraph_format.keep_with_next = True
     title_paragraph.alignment = WD_ALIGN_PARAGRAPH.CENTER
     title_run = title_paragraph.add_run(title)
     title_run.bold = True
-    title_run.font.size = Pt(22)
+    title_run.font.size = Pt(18)
     title_run.font.color.rgb = RGBColor(86, 64, 42)
 
-    subtitle = doc.add_paragraph()
-    subtitle.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    subtitle_run = subtitle.add_run(category)
-    subtitle_run.bold = True
-    subtitle_run.font.size = Pt(16)
-    subtitle_run.font.color.rgb = RGBColor(128, 96, 58)
-
-    summary = doc.add_paragraph()
-    pieces = [
-        f"Порцій: {recipe.get('servings') or 'не вказано'}",
-        f"Підготовка: {format_minutes(recipe.get('prep_time_minutes'))}",
-        f"Приготування: {format_minutes(recipe.get('cook_time_minutes'))}",
-    ]
-    summary.add_run(" | ".join(pieces))
-    summary.alignment = WD_ALIGN_PARAGRAPH.CENTER
-
-    _add_thumbnail(doc, source.get("thumbnail_url", ""))
-
-    if recipe.get("description"):
-        add_heading(doc, "Опис", 2)
-        doc.add_paragraph(str(recipe["description"]))
+    _add_top_block(doc, section, recipe, source, category)
+    description = recipe.get("_print_description", compact_description(recipe.get("description")))
+    if description:
+        doc.add_paragraph(str(description))
 
     if recipe.get("review_warning"):
         paragraph = doc.add_paragraph()
@@ -374,6 +454,7 @@ def generate_docx(recipe: Dict[str, Any]) -> bytes:
         headers = ["Інгредієнт", "Кількість"]
         for index, header in enumerate(headers):
             table.rows[0].cells[index].text = header
+        _repeat_header(table.rows[0])
         previous_component = ""
         for item in ingredients:
             component = ingredient_component(item)
@@ -395,12 +476,14 @@ def generate_docx(recipe: Dict[str, Any]) -> bytes:
         content_width = (section.page_width - section.left_margin - section.right_margin) / Inches(1)
         _set_column_widths(table, [content_width * 0.68, content_width * 0.32])
         for row in table.rows:
+            _forbid_row_split(row)
             for cell in row.cells:
                 for paragraph in cell.paragraphs:
+                    paragraph.paragraph_format.space_after = Pt(1)
                     for run in paragraph.runs:
                         run.font.size = Pt(16)
     else:
-        doc.add_paragraph("Інгредієнти не вказані.")
+        doc.add_paragraph().add_run("Інгредієнти не вказані.").font.size = Pt(16)
 
     add_heading(doc, "Приготування", 2)
     if steps:
@@ -442,20 +525,7 @@ def generate_docx(recipe: Dict[str, Any]) -> bytes:
         content_width = (section.page_width - section.left_margin - section.right_margin) / Inches(1)
         _set_column_widths(table, [content_width * 0.24] + [content_width * 0.19] * 4)
 
-    add_heading(doc, "Джерело", 2)
-    source_paragraph = doc.add_paragraph()
-    add_kv(source_paragraph, "YouTube канал", source.get("youtube_channel") or "Unknown")
-    if source.get("video_url"):
-        if not _add_video_qr(doc, source["video_url"]):
-            link_paragraph = doc.add_paragraph()
-            add_kv(link_paragraph, "Відео", source["video_url"])
-    transcription = _as_dict(recipe.get("transcription"))
-    if transcription.get("warning"):
-        warning = doc.add_paragraph()
-        warning.add_run("Попередження транскрипції: ").bold = True
-        warning.add_run(str(transcription["warning"]))
-
-    footer = doc.add_paragraph()
+    footer = section.footer.paragraphs[0]
     footer.alignment = WD_ALIGN_PARAGRAPH.RIGHT
     generated_at = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
     footer_run = footer.add_run(f"Згенеровано: {generated_at}")
@@ -467,11 +537,11 @@ def generate_docx(recipe: Dict[str, Any]) -> bytes:
     return buffer.getvalue()
 
 
-def write_docx(recipe: Dict[str, Any], output_dir: Path = DOCX_OUTPUT_DIR) -> Dict[str, Any]:
+def write_docx(recipe: Dict[str, Any], output_dir: Path = DOCX_OUTPUT_DIR, body_font_pt: int = 16) -> Dict[str, Any]:
     output_dir.mkdir(parents=True, exist_ok=True)
     filename = safe_filename(recipe.get("title", "recipe"))
     output_path = output_dir / filename
-    docx_bytes = generate_docx(recipe)
+    docx_bytes = generate_docx(recipe, body_font_pt=body_font_pt)
     output_path.write_bytes(docx_bytes)
 
     public_url = ""
