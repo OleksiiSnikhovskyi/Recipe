@@ -106,3 +106,20 @@ def test_ingredients_have_one_heading_per_component_and_keep_both_sugars():
     assert rows[2].cells[1].text == "100 г"
     assert rows[5].cells[1].text == "50 г"
     assert document.styles["Normal"].font.size.pt == 16
+
+
+def test_source_quantity_range_prints_in_amount_column_without_guessing():
+    recipe = sample_recipe()
+    recipe["ingredients"] = [
+        {"name": "Цукор", "quantity": None, "unit": "г", "notes": "кількість у джерелі: 50-100"},
+        {"name": "Олія", "quantity": None, "unit": "", "notes": "за смаком"},
+        {"name": "Сіль", "quantity": 0, "unit": "г", "notes": ""},
+    ]
+    document = Document(BytesIO(generate_docx.generate_docx(recipe)))
+    rows = document.tables[0].rows
+    assert rows[1].cells[1].text == "50-100 г"
+    assert rows[1].cells[0].text == "Цукор"
+    assert rows[2].cells[0].text == "Олія\nза смаком"
+    assert rows[2].cells[1].text == "не вказано"
+    assert rows[3].cells[1].text == "0 г"
+    assert recipe["ingredients"][0]["quantity"] is None

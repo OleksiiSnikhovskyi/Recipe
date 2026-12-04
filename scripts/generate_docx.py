@@ -212,11 +212,21 @@ def iter_ingredients(ingredients: Iterable[Dict[str, Any]]) -> Iterable[tuple]:
         if not isinstance(item, dict):
             yield str(item), "", "", ""
             continue
+        quantity = item.get("quantity", "")
+        notes = item.get("notes", "")
+        if quantity is None:
+            source_range = re.fullmatch(
+                r"кількість у джерелі:\s*(\d+(?:[.,]\d+)?\s*[-–]\s*\d+(?:[.,]\d+)?)",
+                str(notes), flags=re.IGNORECASE,
+            )
+            if source_range:
+                quantity = source_range.group(1)
+                notes = ""
         yield (
             item.get("name", ""),
-            item.get("quantity", ""),
+            quantity,
             item.get("unit", ""),
-            item.get("notes", ""),
+            notes,
         )
 
 

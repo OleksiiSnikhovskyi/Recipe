@@ -131,6 +131,9 @@ Rules:
 - `quantity` is a number or `null`.
 - `unit` is a string. Examples: `г`, `кг`, `мл`, `л`, `шт`, `ч. л.`, `ст. л.`, `за смаком`.
 - `notes` is a string, empty if not needed.
+- Preserve source ranges without guessing a midpoint: `quantity: null`,
+  `notes: "кількість у джерелі: 50-100"`, `unit: "г"`. The print renderer
+  puts this exact range in the amount column. Other notes remain unchanged.
 - Optional `component` stores a heading such as `Тісто`, `Макова начинка` or
   `Крем`. Print it once above that component's ingredients. Keep preparation
   details in `notes`. Preserve separate ingredient portions across components,
