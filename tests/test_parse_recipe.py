@@ -176,7 +176,7 @@ def test_extract_explicit_ingredients_from_description():
     assert by_name["олії"]["unit"] == "г"
     assert by_name["солі"]["quantity"] == 0.5
     assert by_name["солі"]["unit"] == "ч. л."
-    assert by_name["цукру"]["quantity"] == 1
+    assert by_name["цукру"]["quantity"] is None
     assert by_name["цукру"]["unit"] == "ст. л."
     assert by_name["борошно"]["quantity"] == 180
     assert by_name["борошно"]["unit"] == "г"
@@ -289,21 +289,62 @@ def test_explicit_ingredients_preserve_separate_egg_amounts():
     eggs = [item for item in deduped if item["name"].lower() in {"яйце", "яйця"}]
     assert eggs == [
         {"name": "яйця", "quantity": 4.0, "unit": "шт", "notes": ""},
-        {"name": "яйце", "quantity": 1, "unit": "шт", "notes": ""},
+        {"name": "яйце", "quantity": None, "unit": "", "notes": ""},
     ]
 
 
-def test_explicit_ingredients_default_missing_quantity_to_one_piece():
+def test_explicit_ingredients_do_not_invent_one_piece_for_unknown_amount():
     description = "Рецепт: цибуля; яйце; пара морквин; печериці 200 гр."
 
     result = parse_recipe.extract_explicit_ingredients_from_description(description)
     by_name = {item["name"].lower(): item for item in result}
 
-    assert by_name["цибуля"]["quantity"] == 1
-    assert by_name["цибуля"]["unit"] == "шт"
-    assert by_name["яйце"]["quantity"] == 1
-    assert by_name["яйце"]["unit"] == "шт"
+    assert by_name["цибуля"]["quantity"] is None
+    assert by_name["цибуля"]["unit"] == ""
+    assert by_name["яйце"]["quantity"] is None
+    assert by_name["яйце"]["unit"] == ""
     assert by_name["морквин"]["quantity"] == 2
     assert by_name["морквин"]["unit"] == "шт"
     assert by_name["печериці"]["quantity"] == 200
     assert by_name["печериці"]["unit"] == "г"
+
+
+def test_multiline_dashed_quantities_keep_grams_and_exclude_baking_text():
+    result = parse_recipe.extract_explicit_ingredients_from_description(
+        "Інгредієнти:\nЯєчний білок -104 гр.\nЦукор-150гр.\nБорошно-145 гр.\n"
+        "Какао-порошок -18 гр.\nЦукрова пудра -94 гр.\nВипікайте при 180 градусах 25 хвилин."
+    )
+    assert [(x["quantity"], x["unit"]) for x in result] == [
+        (104, "г"), (150, "г"), (145, "г"), (18, "г"), (94, "г")]
+
+
+def test_dashed_source_range_is_not_a_single_piece():
+    item = parse_recipe._parse_ingredient_fragment("Цукор-50-100 гр.")
+    assert item["name"] == "Цукор"
+    assert item["quantity"] is None
+    assert item["unit"] == "г"
+    assert item["notes"] == "кількість у джерелі: 50-100"
+
+
+def test_spoon_without_number_does_not_invent_a_quantity():
+    item = parse_recipe._parse_ingredient_fragment("ст л цукру")
+    assert item["quantity"] is None
+    assert item["unit"] == "ст. л."
+
+
+def test_foreign_raw_fragments_do_not_replace_translated_ingredients():
+    translated = [{"name": "Цукор", "quantity": 150, "unit": "г", "notes": ""}]
+    raw = [{"name": name, "quantity": 1, "unit": "шт", "notes": ""}
+           for name in ("Сахар", "Миндальная мука", "Яичный белок", "Какао")]
+    assert parse_recipe._prefer_explicit_ingredients(translated, raw) == translated
+
+
+def test_component_preservation_does_not_drop_extra_explicit_ingredients():
+    grouped = [
+        {"name": name, "quantity": 100, "unit": "г", "notes": "", "component": "Тісто"}
+        for name in ("Цукор", "Борошно", "Сіль", "Молоко")
+    ]
+    flat = [{k: v for k, v in item.items() if k != "component"} for item in grouped]
+    assert parse_recipe._prefer_explicit_ingredients(grouped, flat) == grouped
+    extra = flat + [{"name": "Масло", "quantity": 50, "unit": "г", "notes": ""}]
+    assert parse_recipe._prefer_explicit_ingredients(grouped, extra) == extra

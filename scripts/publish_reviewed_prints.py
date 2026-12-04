@@ -18,8 +18,28 @@ import nextcloud_uploader as cloud
 from review_print_library import digest
 
 
-def replace_pair(session, row, rendered, output, journal):
-    remote = cloud.build_remote_paths({"recipe_id": row["id"], "title": row["title"], "category": row["category"]})
+def bound_remote_paths(row, bindings=None):
+    if bindings is None:
+        return cloud.build_remote_paths({"recipe_id": row["id"], "title": row["title"], "category": row["category"]})
+    remote = bindings.get(str(row["id"]))
+    if not remote:
+        raise ValueError("Existing remote paths not resolved")
+    paths = []
+    for kind in ("docx", "pdf"):
+        path = remote.get("remote_" + kind + "_path", "")
+        parts = Path(path).parts
+        if (not path.startswith(cloud.NEXTCLOUD_RECIPE_FOLDER.rstrip("/") + "/")
+                or ".." in parts or not Path(path).name.startswith(f"{row['id']} - ")
+                or not path.endswith("." + kind)):
+            raise ValueError("Remote path outside the bound recipe")
+        paths.append(Path(path))
+    if paths[0].with_suffix("") != paths[1].with_suffix(""):
+        raise ValueError("DOCX and PDF are not the same recipe path")
+    return remote
+
+
+def replace_pair(session, row, rendered, output, journal, bindings=None):
+    remote = bound_remote_paths(row, bindings)
     prepared = []
     for kind in ("docx", "pdf"):
         path = Path(rendered[kind])
@@ -71,6 +91,8 @@ def main():
     rows = json.loads((output / "recipes-baseline.json").read_text())
     rows.sort(key=lambda x: (x.get("created_at") or "", x["id"]), reverse=True)
     reviews = json.loads((output / "reviewed-patches.json").read_text())
+    binding_file = output / "remote-paths.json"
+    bindings = json.loads(binding_file.read_text()) if binding_file.exists() else None
     rendered = {}
     for line in (output / "render-manifest.jsonl").read_text().splitlines():
         item = json.loads(line)
@@ -81,7 +103,7 @@ def main():
     if log.exists():
         for line in log.read_text().splitlines():
             item = json.loads(line)
-            if item["status"] == "PUBLISHED":
+            if item["status"] in ("PUBLISHED", "LOCAL_ONLY"):
                 completed.add(item["id"])
     session = requests.Session()
     session.auth = (cloud.NEXTCLOUD_USER, cloud.NEXTCLOUD_PASSWORD)
@@ -106,22 +128,26 @@ def main():
                         for key in ("video_id", "title", "category", "ingredients", "steps", "recipe_text", "docx_path", "pdf_path"):
                             if current[key] != row[key]:
                                 raise RuntimeError(f"Recipe {recipe_id} changed since snapshot: {key}")
-                        replace_pair(session, row, rendered[recipe_id], output, journal)
+                        local_only = not row.get("nextcloud_docx_url") and not row.get("nextcloud_pdf_url")
+                        if not local_only:
+                            replace_pair(session, row, rendered[recipe_id], output, journal, bindings)
                         review = reviews.get(str(recipe_id))
                         ingredients, steps, recipe_text = row["ingredients"], row["steps"], row["recipe_text"]
                         if review:
                             ingredients = review.get("ingredients", ingredients)
                             steps = review.get("steps", steps)
                             structured = json.loads(recipe_text)
-                            for key in ("ingredients", "steps", "description", "cook_time_minutes", "prep_time_minutes", "total_time_minutes"):
+                            for key in ("title", "ingredients", "steps", "description", "cook_time_minutes", "prep_time_minutes", "total_time_minutes"):
                                 if key in review:
                                     structured[key] = review[key]
                             recipe_text = json.dumps(structured, ensure_ascii=False)
-                        cursor.execute("""UPDATE recipes SET ingredients=%s, steps=%s, recipe_text=%s,
+                        cursor.execute("""UPDATE recipes SET title=%s, description=%s, ingredients=%s, steps=%s, recipe_text=%s,
                                           docx_path=%s, pdf_path=%s, updated_at=NOW() WHERE id=%s""",
-                                       (Json(ingredients), Json(steps), recipe_text, rendered[recipe_id]["docx"],
+                                       ((review or {}).get("title", row["title"]),
+                                        (review or {}).get("description", row.get("description")),
+                                        Json(ingredients), Json(steps), recipe_text, rendered[recipe_id]["docx"],
                                         rendered[recipe_id]["pdf"], recipe_id))
-                result = {"id": recipe_id, "status": "PUBLISHED", "reviewed": bool(review),
+                result = {"id": recipe_id, "status": "LOCAL_ONLY" if local_only else "PUBLISHED", "reviewed": bool(review),
                           "pdf_sha256": rendered[recipe_id]["pdf_sha256"]}
                 journal.write(json.dumps(result) + "\n")
                 journal.flush()

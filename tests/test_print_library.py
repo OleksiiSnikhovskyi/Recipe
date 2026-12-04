@@ -72,3 +72,25 @@ def test_remote_conflict_or_failed_readback_stops_without_second_write(tmp_path,
         publish.replace_pair(session, {"id": 7, "title": "Пиріг", "category": "Випічка"},
                              prepared_files(tmp_path), tmp_path, io.StringIO())
     assert len(session.puts) == 1
+
+
+def test_existing_share_paths_win_over_recomputed_title():
+    binding = {"7": {"remote_docx_path": "/Documents/Recipe/Випічка/7 - Старий заголовок.docx",
+                      "remote_pdf_path": "/Documents/Recipe/Випічка/7 - Старий заголовок.pdf"}}
+    result = publish.bound_remote_paths({"id": 7, "title": "Новий заголовок"}, binding)
+    assert result == binding["7"]
+
+
+@pytest.mark.parametrize("path", [
+    "/Documents/Other/7 - Пиріг", "/Documents/Recipe/../7 - Пиріг",
+    "/Documents/Recipe/Випічка/8 - Пиріг",
+])
+def test_bound_paths_reject_other_folder_or_recipe(path):
+    binding = {"7": {"remote_docx_path": path + ".docx", "remote_pdf_path": path + ".pdf"}}
+    with pytest.raises(ValueError):
+        publish.bound_remote_paths({"id": 7}, binding)
+
+
+def test_missing_binding_does_not_fall_back_to_new_filename():
+    with pytest.raises(ValueError):
+        publish.bound_remote_paths({"id": 7}, {})

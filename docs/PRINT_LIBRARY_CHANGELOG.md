@@ -1,8 +1,12 @@
 # Recipe print library — cumulative change log
 
-Document family: `RECIPE-PRINT-LIBRARY`. Current revision: **R002**, 2026-12-01
-(Europe/Kyiv), **internal review, not published**. Working DOCX and matching
-PDF per recipe: `output/readability-20261201/rendered/<recipe_id>/`.
+Document family: `RECIPE-PRINT-LIBRARY`. Current revision: **R004**, 2026-12-04
+(Europe/Kyiv): published to the 931 existing Nextcloud destinations; six
+previously unlinked recipes remain local. Working source: `recipe_db` rows;
+current per-recipe DOCX/PDF paths and hashes are in
+`output/publish-20261204-R003/final-renders.json`. Current complete print pack:
+`output/source-fixes-20261204-R004/Recipe-print-R004.zip` (937 PDFs).
+Previous review editions remain unchanged.
 
 ## R001 — readable print and source-checked newest ingredients
 
@@ -144,3 +148,114 @@ Nextcloud, database, service activation and publication remain pending the
 separate owner confirmation recorded inR001. Do not rerun the rejected upload
 without that authorization. The R002 patch is a separate candidate and has
 not been merged into the R001 publisher's input directory.
+
+## R003 — owner-authorized existing-library publication
+
+2026-12-04 Europe/Kyiv. Owner explicitly answered the request to replace
+PDF/DOCX in the existing owned Nextcloud folder and save prepared database
+corrections: «Даю дозвіл на виправлення з використанням локальних можелей».
+This resolves the earlier approval rejection for that exact scope; do not
+request the same storage/database approval again. No new public shares,
+notifications, workflow activation or service deployment authorized by this entry.
+
+Fresh snapshot:937rows (935old unchanged plus1028/1027). Baseline
+`output/publish-20261204-R003/recipes-baseline.json`, SHA-256
+`ffe5513c28b72f05c7f68874fa466bbef9ee99010cdc3c30826d79a4695a350d`; verified full PostgreSQL backup
+`recipe-db-before.dump`, SHA-256 `d641ce1d76c821749e6e9bb04ddb1e9b38df32a32db0d28e52a035bb3c1e9f5f`;
+original document archive SHA-256 `a83c56d52ac5d54378c872a599d9fd0ff27b1a930156ebf408017225f18b9ba4`.
+R003 reused935checked R001/R002 renders and generated the two new prints.
+Applied the six prepared source-checked patches1026–1021 (1021parsley only).
+
+Publication:931existing PDF/DOCX pairs replaced with If-Match and SHA-256
+readback for both files; remote originals retained. Existing sharing URLs and
+processed flags unchanged. Six rows866,865,862,858,857,856 had no existing
+Nextcloud links: only their local documents/database paths were updated,
+no remote file/share created. Initial row1026stopped before its first write
+on404: recomputed sanitized names differed from actual stored names. Bound
+931pairs to current OCS share metadata/direct DAV URLs instead of inventing
+new filenames; three mismatches1026,1024,995. Completed rows were not replayed.
+Publisher now accepts explicit root/ID-bound paths and preserves local-only
+rows; remote preconditions/readback failure still stop for reconciliation.
+Targeting is verified against the existing links, not title similarity.
+
+R003 audit trail: private `owner-authorization.json`, `remote-paths.json`,
+`remote-path-resolution.json` and `publish-manifest.jsonl`, publication journal
+SHA-256 `65774d631b99dd680e8f9a7f5d96dcc5145ce1effe49f63e2c7532afbbe6e8b3`. Remote originals and backup hashes
+are retained in that journal. No copied credentials or tokens in Git/chat.
+
+## R004 — four further source-verified recipe repairs
+
+2026-12-04 Europe/Kyiv. Baseline: R003 published rows/documents for1020–1017,
+`output/source-fixes-20261204-R004/recipes-baseline.json`, SHA-256
+`6b53f14551a3f7a4f9b9c02490e3124acfbe3cc5c8e68496c19545063820c8ad`. Fresh post-R003 database backup
+SHA-256 `5c4fb3e8734bd3398b00d4a2413ed16c96b2876f372b8832e0f103c0410c783f` and original four-document archive
+SHA-256 `78d69159cda8b2b95bb02600fb943d3d25d3ff2385621147f5fe538e71fdd303`. Written source edition:
+original YouTube descriptions archived01December, retained in `sources.json`,
+SHA-256 `56dfc2fbbc80c41a966e87ee2a4a2ed504bece2970ba13f5825ca27336f09ca3`. These are written-description checks,
+not verification of video recordings or all cooking instructions.
+
+Concrete corrections:1020restores the source's100g raisins/almonds garnish
+as one combined entry (ratio unspecified);1021's earlier quarter-cup fix is
+retained.1020/1019names normalized to Ukrainian and only explicit cooking
+settings retained.1020has40–50minutes/180°C and garnish5minutes before end;
+1019has ingredients only, so no invented baking settings.1028/1027only format.
+For1018, replace five erroneous1piece quantities with104g egg white,150g
+sugar,145g almond flour,18g cocoa,94g icing sugar; Nutella quantity remains
+unknown, with a separate filling heading. For1017, retain50–100g sugar,
+150–200g dairy,60–70g butter,330–350g flour as ranges, split salt/leavening,
+remove the oven instruction from ingredients; source says180°C/25–30minutes.
+Cherry filling amount/method absent from description is explicitly unverified.
+All four corresponding database fields, PDF/DOCX and original Nextcloud
+filenames/shares were updated and independently read back.
+
+Parser prevention in code: preserve newlines, parse hyphenated name/weight
+forms, skip obvious headings/baking lines, never infer1piece/1spoon from an
+unknown amount, retain unquantified repeated portions, avoid foreign raw
+fragments replacing Ukrainian model ingredients or discarding component
+headings. These are bounded heuristics, not a blanket multilingual QA guarantee.
+Renderer prints canonical source-range notes in the amount column without
+choosing a midpoint; unknowns and zero remain distinct. Parser/range code is
+prepared and tested but active `recipe-parse`/`recipe-docx` were not restarted.
+Older renderer versions still retain the source ranges as notes, so no data
+is lost while deployment awaits a separately reviewed service action.
+
+Local-model work on Miledy: GPU probe returned NVIDIA device unknown error,
+coordinator failed/legacy GBEF inactive, no recognized competing model client;
+live UTC checked before dispatch, outside n8n22–01UTC. Explicit existing-model
+CPU route only, no drivers/services/schedule/defaults changed. qwen3:14b:
+fraction microtask226tokens **DISCARDED** (quantity_text contained units,
+notes not Ukrainian); constrained source ingredient-line classification of
+1018/1017 **KEPT for ingredient IDs only**,540tokens (generic heading omission
+unused);38-phrase Ukrainian lexical draft1509tokens **DISCARDED** wholesale
+(mixed language, wrong culinary/onion terms). Total2275tokens, no percentage
+saving claim. Final quantities/units and Ukrainian normalization were checked
+independently from the sources, not repaired candidate text. Approved family
+Hermes attempt failed DNS before a response; no USAGE/public AI fallback.
+Routine coder review **BLOCKED_RESOURCE** by GPU failure/CPU source jobs;
+primary integrated the small parser/renderer and path/consistency changes.
+Receipts: `model-receipts.json`, SHA-256 `83f134443e25c1fb95e1c72065356683ca58bb32a0fecdf014daa4888347cf86`.
+
+Checks: **42 tests passed**, staged credential scan and diff checks; 937DB
+paths checked,10targeted corrected records checked, URLs/processed flags
+unchanged; nine complete ingredient-description checks plus targeted parsley
+check1021, not10fully verified recipes. All937local DOCX/PDF hashes checked,
+minimum alphabetic PDF text14pt,1955pages; all689old photos preserved at
+4.05in (25% smaller than5.4in), no image-count loss. Actual PDF text checked
+for repaired grams/ranges; macaron print visually reviewed. ZIP CRC passed.
+
+Artifacts:
+- `Recipe-print-R004.zip` (937PDFs + status CSV), SHA-256
+  `cd898756c1ff72ce573bc32de477a9ca204cbe8496ecd0ada0d5db9253442c16`.
+- `release-artifacts.json` records per-artifact/source/backup hashes;
+  `render-manifest.jsonl` records the four new DOCX/PDF hashes;
+  `output/publish-20261204-R003/final-renders.json` records all937current pairs.
+- R004 publication journal SHA-256 `d1851a25491142daeb11003f4d162e128ac9f8caaed2df17f1b73c0c2200b19a`.
+
+Open:927other recipes have no targeted content correction yet;1021only had a
+fraction check. Full ingredient-description checking remains open for928,
+and video/method checking remains broader. Miledy GPU recovery or the approved
+private Hermes is needed for efficient continued batches; repeated full-model
+recipe/translation attempts were stopped after poor results. Four East Asian
+titles remain queued. No worker/timer scheduled. R002 date clarification:
+the pilot recorded01Dec22:09UTC belongs to02DecEurope/Kyiv; its filenames and
+historical bytes are retained, not silently renamed.

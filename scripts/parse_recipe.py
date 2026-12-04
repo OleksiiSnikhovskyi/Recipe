@@ -330,15 +330,12 @@ def _apply_default_countable_quantity(item: Dict[str, Any]) -> Dict[str, Any]:
         return item
 
     lower_name = name.lower()
-    if lower_name.startswith("пара "):
+    if lower_name.startswith("пара ") and item.get("quantity") is None:
         item["name"] = _clean_ingredient_name(name[5:])
         item["quantity"] = 2
         item["unit"] = "шт"
         return item
 
-    if item.get("quantity") is None and not item.get("unit"):
-        item["quantity"] = 1
-        item["unit"] = "шт"
     return item
 
 
@@ -348,6 +345,10 @@ def _parse_ingredient_fragment(fragment: str) -> Optional[Dict[str, Any]]:
         return None
 
     lower = fragment.lower()
+    if lower in {"інгредієнти", "ингредиенты", "ingredients", "начинка", "тісто", "тесто"}:
+        return None
+    if re.match(r"^(?:випікайте|випікаємо|выпекаем|выпекайте|запекаем|запекайте|запікайте|запікаємо|противень|форма)\b", lower):
+        return None
     if any(skip in lower for skip in ("youtube.com", "tiktok.com", "instagram.com", "більше рецептів")):
         return None
 
@@ -358,7 +359,7 @@ def _parse_ingredient_fragment(fragment: str) -> Optional[Dict[str, Any]]:
 
     number = r"\d+(?:[,.]\d+)?(?:\s*-\s*\d+(?:[,.]\d+)?)?"
     leading = re.match(rf"^(?P<qty>{number})\s*(?P<unit>{UNIT_PATTERN})?\s+(?P<name>.+)$", fragment, re.IGNORECASE)
-    trailing = re.match(rf"^(?P<name>.+?)\s+(?P<qty>{number})\s*(?P<unit>{UNIT_PATTERN})?$", fragment, re.IGNORECASE)
+    trailing = re.match(rf"^(?P<name>.+?)(?:\s*[-–]\s*|\s+)(?P<qty>{number})\s*(?P<unit>{UNIT_PATTERN})$", fragment, re.IGNORECASE)
     upto = re.match(rf"^(?P<name>.+?)\s+до\s+(?P<qty>{number})\s*(?P<unit>{UNIT_PATTERN})$", fragment, re.IGNORECASE)
     spoon_without_number = re.match(rf"^(?P<unit>ст\.?\s*л\.?|ч\.?\s*л\.?)\s+(?P<name>.+)$", fragment, re.IGNORECASE)
 
@@ -377,7 +378,6 @@ def _parse_ingredient_fragment(fragment: str) -> Optional[Dict[str, Any]]:
         if upto:
             notes = f"до {match.group('qty')} {unit}".strip()
     elif spoon_without_number:
-        quantity = 1
         unit = _normalize_unit(spoon_without_number.group("unit"))
         name = _clean_ingredient_name(spoon_without_number.group("name"))
     else:
@@ -410,7 +410,6 @@ def extract_explicit_ingredients_from_description(description: str) -> List[Dict
         flags=re.IGNORECASE | re.DOTALL,
     )
     body = recipe_match.group("body") if recipe_match else text
-    body = body.replace("\n", " ")
     body = re.sub(r"\.\s+(?=[А-ЯІЇЄҐA-Z])", "; ", body)
     fragments = re.split(r"[;•\n]+", body)
 
@@ -446,28 +445,12 @@ def _ingredient_identity(item: Dict[str, Any]) -> str:
 
 
 def _dedupe_ingredients(ingredients: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
-    """Preserve separate portions, including equal amounts for dough/filling.
+    """Keep every named portion, even an unquantified repeated mention.
 
-    Only discard a context-free, unquantified mention when a quantified
-    equivalent exists. A repeated name alone is never proof of duplication.
+    A name alone cannot prove two occurrences are the same allocation.
+    The legacy helper name is retained for existing callers.
     """
-    quantified = {
-        (_ingredient_identity(item), _text_or_empty(item.get("unit")).lower())
-        for item in ingredients
-        if item.get("quantity") is not None and not item.get("notes") and not item.get("component")
-    }
-    result = []
-    for item in ingredients:
-        identity = _ingredient_identity(item)
-        if not identity:
-            continue
-        unit = _text_or_empty(item.get("unit")).lower()
-        if item.get("quantity") is None and not item.get("notes") and not item.get("component") and (
-            (identity, unit) in quantified or (not unit and any(name == identity for name, _ in quantified))
-        ):
-            continue
-        result.append(item)
-    return result
+    return [item for item in ingredients if _ingredient_identity(item)]
 
 
 def _prefer_explicit_ingredients(
@@ -476,6 +459,17 @@ def _prefer_explicit_ingredients(
 ) -> List[Dict[str, Any]]:
     llm_ingredients = _dedupe_ingredients(llm_ingredients)
     explicit_ingredients = _dedupe_ingredients(explicit_ingredients)
+    names = " ".join(str(item.get("name") or "") for item in explicit_ingredients)
+    # Raw foreign-language fragments are source locators, not a Ukrainian
+    # replacement for the translated model result.
+    if (re.search(r"[ыэёъЫЭЁЪ\u3400-\u9fff\u3040-\u30ff\uac00-\ud7af]", names)
+            or re.search(r"\b(?:сахар\w*|яичный|яйцо|мука|лук|миндаль\w*)\b", names, re.I)
+            or (names and not re.search(r"[А-Яа-яІіЇїЄєҐґ]", names))):
+        return llm_ingredients
+    if (len(explicit_ingredients) <= len(llm_ingredients)
+            and any(item.get("component") for item in llm_ingredients)
+            and not any(item.get("component") for item in explicit_ingredients)):
+        return llm_ingredients
     if len(explicit_ingredients) < 4:
         return llm_ingredients
     if _ingredient_quality_score(explicit_ingredients) >= _ingredient_quality_score(llm_ingredients):
