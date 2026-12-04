@@ -123,3 +123,16 @@ def test_source_quantity_range_prints_in_amount_column_without_guessing():
     assert rows[2].cells[1].text == "не вказано"
     assert rows[3].cells[1].text == "0 г"
     assert recipe["ingredients"][0]["quantity"] is None
+
+
+def test_ranges_keep_preparation_notes_and_thirds_stay_readable():
+    recipe = sample_recipe()
+    recipe["ingredients"] = [
+        {"name": "Борошно", "quantity": None, "unit": "г",
+         "notes": "кількість у джерелі: 5-10; Для розкачування"},
+        {"name": "Сіль", "quantity": 1 / 3, "unit": "ч. л."},
+    ]
+    rows = Document(BytesIO(generate_docx.generate_docx(recipe))).tables[0].rows
+    assert rows[1].cells[0].text == "Борошно\nДля розкачування"
+    assert rows[1].cells[1].text == "5-10 г"
+    assert rows[2].cells[1].text == "1/3 ч. л."

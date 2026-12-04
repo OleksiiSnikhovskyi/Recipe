@@ -216,12 +216,20 @@ def iter_ingredients(ingredients: Iterable[Dict[str, Any]]) -> Iterable[tuple]:
         notes = item.get("notes", "")
         if quantity is None:
             source_range = re.fullmatch(
-                r"кількість у джерелі:\s*(\d+(?:[.,]\d+)?\s*[-–]\s*\d+(?:[.,]\d+)?)",
+                r"кількість у джерелі:\s*(\d+(?:[.,]\d+)?\s*[-–]\s*\d+(?:[.,]\d+)?)(?:;\s*(.*))?",
                 str(notes), flags=re.IGNORECASE,
             )
             if source_range:
                 quantity = source_range.group(1)
-                notes = ""
+                notes = source_range.group(2) or ""
+        elif isinstance(quantity, (int, float)) and not isinstance(quantity, bool):
+            # Display common source fractions without a long float expansion.
+            from fractions import Fraction
+            fraction = Fraction(str(quantity)).limit_denominator(16)
+            if fraction.denominator in (3, 6, 7, 9, 12) and abs(float(fraction) - quantity) < 1e-12:
+                quantity = str(fraction)
+            elif float(quantity).is_integer():
+                quantity = int(quantity)
         yield (
             item.get("name", ""),
             quantity,
