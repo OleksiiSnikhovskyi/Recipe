@@ -137,3 +137,14 @@ def test_partial_quantity_review_does_not_hide_incomplete_method_warning(tmp_pat
                   {"source_sha256": "hash", "evidence": ["Сіль"],
                    "scope": "TARGETED_FIELDS_SOURCE_CHECKED"}, tmp_path, tmp_path, {}, {}, convert=False)
     assert "review_warning" in captured
+
+
+def test_remote_manual_edit_is_not_overwritten_with_stale_local_edition(tmp_path):
+    baseline = tmp_path / "baseline.docx"
+    baseline.write_bytes(b"previous local content")
+    session = FakeDAV()
+    with pytest.raises(RuntimeError, match="Remote source changed"):
+        publish.replace_pair(session, {"id": 7, "title": "Рецепт", "category": "Випічка",
+                                      "docx_path": str(baseline)},
+                             prepared_files(tmp_path), tmp_path, io.StringIO())
+    assert session.puts == []

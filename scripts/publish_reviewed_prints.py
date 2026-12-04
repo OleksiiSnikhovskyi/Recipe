@@ -49,6 +49,14 @@ def replace_pair(session, row, rendered, output, journal, bindings=None):
         response = session.get(url, timeout=120)
         if response.status_code != 200 or not response.headers.get("ETag"):
             raise RuntimeError(f"Remote baseline unavailable: {kind} HTTP {response.status_code}")
+        # A manual remote edit may predate this GET and therefore still pass
+        # If-Match. Do not overwrite it using an older local recipe edition.
+        if row.get(kind + "_path"):
+            source_path = Path(row[kind + "_path"])
+            if not source_path.is_absolute():
+                source_path = Path(__file__).resolve().parents[1] / source_path
+            if hashlib.sha256(response.content).hexdigest() != digest(source_path):
+                raise RuntimeError(f"Remote source changed since local edition: {kind}")
         baseline = output / "remote-originals" / str(row["id"]) / ("original." + kind)
         baseline.parent.mkdir(parents=True, exist_ok=True)
         # Never overwrite an earlier backup on resume.
@@ -128,6 +136,8 @@ def main():
     for line in (output / "render-manifest.jsonl").read_text().splitlines():
         item = json.loads(line)
         if item["status"] == "RENDERED":
+            for kind in ("docx", "pdf"):
+                item[kind] = str(Path(item[kind]).resolve())
             rendered[item["id"]] = item
     log = output / "publish-manifest.jsonl"
     completed = set()
