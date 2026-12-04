@@ -94,3 +94,46 @@ def test_bound_paths_reject_other_folder_or_recipe(path):
 def test_missing_binding_does_not_fall_back_to_new_filename():
     with pytest.raises(ValueError):
         publish.bound_remote_paths({"id": 7}, {})
+
+
+def test_document_review_preserves_original_raw_source():
+    source = "Інгредієнти:\nЦукор-150гр.\nПриготування:\nЗмішати.\n"
+    row = {"title": "Рецепт", "description": "", "ingredients": [], "steps": [],
+           "recipe_text": source, "transcript_source": "onedrive_document"}
+    items = [{"name": "Цукор", "quantity": 150, "unit": "г"}]
+    result = publish.reviewed_content(row, {"ingredients": items})
+    assert result["ingredients"] == items
+    assert result["recipe_text"] == source
+
+
+def test_invalid_structured_source_is_rejected_before_publication():
+    row = {"title": "Рецепт", "description": "", "ingredients": [], "steps": [],
+           "recipe_text": "broken JSON", "transcript_source": "description_only"}
+    with pytest.raises(ValueError, match="Invalid structured"):
+        publish.reviewed_content(row, {"ingredients": []})
+
+
+def test_translated_title_retains_original_without_overwriting_prior_origin():
+    row = {"title": "Original", "description": "", "ingredients": [], "steps": [],
+           "recipe_text": '{"title":"Original"}', "transcript_source": "description_only"}
+    result = publish.reviewed_content(row, {"title": "Переклад", "servings": None})
+    parsed = json.loads(result["recipe_text"])
+    assert parsed["title"] == "Переклад"
+    assert parsed["servings"] is None
+    assert parsed["source"]["original_title"] == "Original"
+    row["recipe_text"] = '{"source":{"original_title":"Earlier origin"}}'
+    result = publish.reviewed_content(row, {"title": "Переклад"})
+    assert json.loads(result["recipe_text"])["source"]["original_title"] == "Earlier origin"
+
+
+def test_partial_quantity_review_does_not_hide_incomplete_method_warning(tmp_path, monkeypatch):
+    captured = {}
+    def write(recipe, folder):
+        captured.update(recipe)
+        return {"docx_path": str(folder / "recipe.docx")}
+    monkeypatch.setattr(review.generate_docx, "write_docx", write)
+    review.render({"id": 7, "title": "Рецепт", "category": "Інше", "recipe_text": "{}", "created_at": "2026-12-04",
+                   "ingredients": [{"name": "Сіль", "quantity": 1}], "steps": []},
+                  {"source_sha256": "hash", "evidence": ["Сіль"],
+                   "scope": "TARGETED_FIELDS_SOURCE_CHECKED"}, tmp_path, tmp_path, {}, {}, convert=False)
+    assert "review_warning" in captured

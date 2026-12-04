@@ -1,12 +1,12 @@
 # Recipe print library — cumulative change log
 
-Document family: `RECIPE-PRINT-LIBRARY`. Current revision: **R004**, 2026-12-04
-(Europe/Kyiv): published to the 931 existing Nextcloud destinations; six
-previously unlinked recipes remain local. Working source: `recipe_db` rows;
-current per-recipe DOCX/PDF paths and hashes are in
-`output/publish-20261204-R003/final-renders.json`. Current complete print pack:
-`output/source-fixes-20261204-R004/Recipe-print-R004.zip` (937 PDFs).
-Previous review editions remain unchanged.
+Document family: `RECIPE-PRINT-LIBRARY`. Current revision: **R005**, 2026-12-04 UTC.
+Working source: structured `recipe_db` rows; original OneDrive source text remains
+unchanged. Current per-recipe DOCX/PDF paths and hashes:
+`output/full-audit-20261204-R005/final-renders.json`. Current complete pack:
+`output/full-audit-20261204-R005/Recipe-print-R005.zip` (937 PDFs).
+Existing 931 Nextcloud destinations retained; six originally unlinked rows stay
+local. Previous R001–R004 and the first published R005 edition remain preserved.
 
 ## R001 — readable print and source-checked newest ingredients
 
@@ -259,3 +259,85 @@ recipe/translation attempts were stopped after poor results. Four East Asian
 titles remain queued. No worker/timer scheduled. R002 date clarification:
 the pilot recorded01Dec22:09UTC belongs to02DecEurope/Kyiv; its filenames and
 historical bytes are retained, not silently renamed.
+
+## R005 — whole-library source inventory and 60 reviewed corrections
+
+2026-12-04 UTC. Baseline R004: 937 live rows, captured read-only in
+`output/full-audit-20261204-R005/recipes-baseline.json`. One immutable bundle
+binds each ID to the original source and SHA256: 814 original document texts
+and 123 video-description records (three bounded official YouTube API calls).
+932 texts are nonempty; five are empty and three have only title/service text.
+No videos were bulk-downloaded and no workflow was activated.
+
+Read-only quantity screening covered all 937. Initial 64 proposed embedded
+amount conflicts were individually reviewed. Calories and cooking instructions
+were rebuilt/removed from ingredient lists rather than assigned food quantities;
+package counts retained “2 × 180 g”. Exact number occurrence never grants full
+recipe approval. `proposal-dispositions.json` records all 64 decisions.
+
+60 existing Nextcloud DOCX/PDF pairs and their DB rows were corrected under the
+owner's existing consent; conditional ETag writes and SHA256 readback verified.
+Existing filenames/share URLs and processed flags stayed stable. Other 877 rows'
+content and document paths are unchanged. Original raw OneDrive text is preserved
+byte-for-byte; translated structured titles retain source.original_title.
+Fresh DB dump (`pg_restore --list`) and verified local/remote originals precede
+writes. `release/` contains the baseline, patches, verified renders and journal.
+
+41 complete written ingredient lists were checked in this revision; the other
+19 changes are targeted fields. Across R001–R005, 69 distinct recipes have
+corrections and 50 complete written ingredient lists were checked. **887 lists
+still need full review. This is not full verification of all cooking methods or
+videos.** The remaining 109 sugar-portion signals are review candidates, not
+confirmed omissions; bilingual repetitions are possible. Source-content gaps:
+1002,987,861,857,849,845,844,10. No source content was invented for them.
+
+Concrete corrections: separate filling sugar for lemon pie1016, syrup sugar1011,
+cream sugar/milk/butter1009, identical separate sugar portions980, distinct creams982,
+and the author's corrected syrup20g sugar/10g cocoa996. All dishes restored in
+video menus1005 (8) and1006 (6). Four Korean titles1000/999/997/995 translated;
+cocoa, cream, soda, original gram units, unknowns and component portions restored.
+995 retains separate with-strip and updated without-strip recipes plus ganache;
+choose one base. 999's convection substitution is an alternative, not extra soda.
+
+Source contradictions remain explicit:393 names thighs in its ingredient list
+and breast in its method;487 gives different flour/sugar ranges between list and
+method.1000 omits the dry cocoa/powder insertion point in its written method;
+this gap points to the original video. Unsupported servings removed from newly
+fully checked lists; explicit6 cupcakes999 and4 cut portions1000 retained.
+When no full written method exists, unsupported prior instructions were replaced
+with the actual available settings and a precise source-gap note.
+
+Final validation found six targeted reviews must retain their incomplete-method
+notice:480,416,402,335,303,302. Their first published R005 files and full pack were
+preserved (`first-published-*`, `warning-fix/original-documents.tar.gz`); fresh DB
+backup, conditional replacement and readback followed in `warning-fix/`.
+Final renders combine60 unique updates, including those six notices. These are
+one revision's corrections, not six separate deliverables.
+
+Local models, sequential on Miledy CPU (GPU reports unknown error):
+qwen3-coder:30b helper draft DISCARDED (759 tokens: decimal/range/unit bugs).
+Gemma4:12b sheet extraction KEPT for10 quotes/amounts and8 names (684 tokens),
+cream extraction KEPT for11 quotes/amounts and10 names (709 tokens); wrong cake
+flour and strawberry-puree names discarded.995 sections/quantities/settings KEPT
+as independently checked locators (1260 tokens); lexical prose not directly
+applied. **3412 usage tokens** in four successful calls; no savings percentage
+claimed. An initial sandbox network denial made no inference. Secondary code
+review BLOCKED_RESOURCE by existing residency; automatic review rejected an unload
+request, which never executed and was not bypassed. Family Hermes DNS probe failed,
+no inference. Final factual decisions and all filesystem/DB changes stayed with
+Codex; all receipts and field-level rejections are in `model-receipts.json`.
+
+Markiz CPU: python-docx/LibreOffice, primary source checks and tests. **55 tests
+passed**. All937 current DOCX/PDF hashes and DB paths verified; all689 photos
+retained at4.05in, body/ingredients16pt, minimum alphabetic PDF character14pt.
+Selected actual PDF amounts, thirds/ranges, package counts, image counts and
+component row counts checked; visual review of995/1009. ZIP CRC passed.
+Runtime services, model defaults/schedules, shares, notifications and n8n were
+not activated/restarted. Local replacement code does not authorize runtime deployment.
+
+Artifacts (private, outside Git): `release-artifacts.json` is the hash/size ledger;
+`source-review-index.json` gives all937 review scopes; `publication-and-review-status.csv`
+is included in both packs. Final full pack: `Recipe-print-R005.zip`;
+60 corrected PDFs: `Recipe-corrected-60-R005.zip`.
+
+Final full-pack SHA256: `fc4ee43b72d183dc2b22776369629dd4ac82b94764c8e84c1f6dd31e450e5efa`; 1952 pages.

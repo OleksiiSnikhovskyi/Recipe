@@ -76,6 +76,37 @@ def replace_pair(session, row, rendered, output, journal, bindings=None):
         journal.flush()
 
 
+def reviewed_content(row, review):
+    """Validate before remote writes; keep original document text immutable."""
+    review = review or {}
+    result = {"title": review.get("title", row["title"]),
+              "description": review.get("description", row.get("description")),
+              "ingredients": review.get("ingredients", row["ingredients"]),
+              "steps": review.get("steps", row["steps"]),
+              "recipe_text": row["recipe_text"]}
+    if not review:
+        return result
+    try:
+        structured = json.loads(row["recipe_text"])
+    except (ValueError, TypeError):
+        if row.get("transcript_source") != "onedrive_document":
+            raise ValueError("Invalid structured recipe source") from None
+        return result
+    if not isinstance(structured, dict):
+        raise ValueError("Structured recipe source must be an object")
+    if review.get("title") and review["title"] != row["title"]:
+        source = structured.get("source")
+        if not isinstance(source, dict):
+            source = {}
+        source.setdefault("original_title", row["title"])
+        structured["source"] = source
+    for key in ("title", "ingredients", "steps", "description", "servings", "cook_time_minutes", "prep_time_minutes", "total_time_minutes"):
+        if key in review:
+            structured[key] = review[key]
+    result["recipe_text"] = json.dumps(structured, ensure_ascii=False)
+    return result
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, required=True)
@@ -128,24 +159,15 @@ def main():
                         for key in ("video_id", "title", "category", "ingredients", "steps", "recipe_text", "docx_path", "pdf_path"):
                             if current[key] != row[key]:
                                 raise RuntimeError(f"Recipe {recipe_id} changed since snapshot: {key}")
+                        review = reviews.get(str(recipe_id))
+                        content = reviewed_content(row, review)
                         local_only = not row.get("nextcloud_docx_url") and not row.get("nextcloud_pdf_url")
                         if not local_only:
                             replace_pair(session, row, rendered[recipe_id], output, journal, bindings)
-                        review = reviews.get(str(recipe_id))
-                        ingredients, steps, recipe_text = row["ingredients"], row["steps"], row["recipe_text"]
-                        if review:
-                            ingredients = review.get("ingredients", ingredients)
-                            steps = review.get("steps", steps)
-                            structured = json.loads(recipe_text)
-                            for key in ("title", "ingredients", "steps", "description", "cook_time_minutes", "prep_time_minutes", "total_time_minutes"):
-                                if key in review:
-                                    structured[key] = review[key]
-                            recipe_text = json.dumps(structured, ensure_ascii=False)
                         cursor.execute("""UPDATE recipes SET title=%s, description=%s, ingredients=%s, steps=%s, recipe_text=%s,
                                           docx_path=%s, pdf_path=%s, updated_at=NOW() WHERE id=%s""",
-                                       ((review or {}).get("title", row["title"]),
-                                        (review or {}).get("description", row.get("description")),
-                                        Json(ingredients), Json(steps), recipe_text, rendered[recipe_id]["docx"],
+                                       (content["title"], content["description"],
+                                        Json(content["ingredients"]), Json(content["steps"]), content["recipe_text"], rendered[recipe_id]["docx"],
                                         rendered[recipe_id]["pdf"], recipe_id))
                 result = {"id": recipe_id, "status": "LOCAL_ONLY" if local_only else "PUBLISHED", "reviewed": bool(review),
                           "pdf_sha256": rendered[recipe_id]["pdf_sha256"]}

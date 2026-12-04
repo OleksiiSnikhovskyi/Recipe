@@ -96,7 +96,8 @@ def render(row, review, root, output, photo_map, youtube_map, convert=True):
     recipe = generate_docx.recipe_from_db_row(row)
     serious = {"missing_ingredients", "unstructured_ingredients", "untranslated_east_asian_text",
                "missing_steps", "incomplete_steps"}
-    if not review and serious.intersection(audit(row)["flags"]):
+    partial_review = bool(review and str(review.get("scope", "")).startswith("TARGETED_"))
+    if (not review or partial_review) and serious.intersection(audit(row)["flags"]):
         recipe["review_warning"] = "збережений рецепт неповний або розібраний ненадійно. Перед приготуванням звірте інгредієнти, їх кількість і кроки з оригінальним джерелом."
     if review:
         if not review.get("source_sha256") or not review.get("evidence"):
@@ -104,7 +105,7 @@ def render(row, review, root, output, photo_map, youtube_map, convert=True):
         for key in ("ingredients", "steps", "description", "title"):
             if key in review:
                 recipe[key] = review[key]
-        for key in ("cook_time_minutes", "prep_time_minutes", "total_time_minutes"):
+        for key in ("servings", "cook_time_minutes", "prep_time_minutes", "total_time_minutes"):
             if key in review:
                 recipe[key] = review[key]
     recipe["source"]["thumbnail_url"] = recipe["source"].get("thumbnail_url") or photo_map.get(row["id"], "")
