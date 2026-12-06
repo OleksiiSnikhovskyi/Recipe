@@ -123,7 +123,7 @@ def test_source_quantity_range_prints_in_amount_column_without_guessing():
     rows = ingredient_table(document).rows
     assert rows[1].cells[1].text == "50-100 г"
     assert rows[1].cells[0].text == "Цукор"
-    assert rows[2].cells[0].text == "Олія\nза смаком"
+    assert rows[2].cells[0].text == "Олія (за смаком)"
     assert rows[2].cells[1].text == "не вказано"
     assert rows[3].cells[1].text == "0 г"
     assert recipe["ingredients"][0]["quantity"] is None
@@ -137,7 +137,7 @@ def test_ranges_keep_preparation_notes_and_thirds_stay_readable():
         {"name": "Сіль", "quantity": 1 / 3, "unit": "ч. л."},
     ]
     rows = ingredient_table(Document(BytesIO(generate_docx.generate_docx(recipe)))).rows
-    assert rows[1].cells[0].text == "Борошно\nДля розкачування"
+    assert rows[1].cells[0].text == "Борошно (Для розкачування)"
     assert rows[1].cells[1].text == "5-10 г"
     assert rows[2].cells[1].text == "1/3 ч. л."
 
@@ -195,3 +195,18 @@ def test_only_known_technical_placeholder_is_compacted_without_source_mutation()
     assert steps == original
     assert compacted[0]['instruction'] == 'Спосіб приготування потребує звірки з оригіналом.'
     assert compacted[1] == steps[1]
+
+
+def test_ingredient_notes_flow_inline_without_forced_line_breaks():
+    recipe = sample_recipe()
+    recipe['ingredients'] = [
+        {'name': 'Маскарпоне', 'quantity': 150, 'unit': 'г', 'notes': 'холодний'},
+        {'name': 'Холодні\nвершки', 'quantity': 150, 'unit': 'мл',
+         'notes': 'жирністю не менше\n30%'},
+    ]
+    table = ingredient_table(Document(BytesIO(generate_docx.generate_docx(recipe))))
+    assert table.rows[1].cells[0].text == 'Маскарпоне (холодний)'
+    assert table.rows[2].cells[0].text == 'Холодні вершки (жирністю не менше 30%)'
+    assert not table._tbl.xpath('.//w:br')
+    assert all(run.font.size.pt == 16 for row in table.rows for cell in row.cells
+               for paragraph in cell.paragraphs for run in paragraph.runs if run.text)
