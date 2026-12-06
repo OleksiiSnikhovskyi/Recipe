@@ -1,13 +1,17 @@
 # Recipe print library — cumulative change log
 
-Document family: `RECIPE-PRINT-LIBRARY`. Current revision: **R006**, 2026-12-04 UTC.
-Status: published to existing destinations under the owner's implementation instruction;
-final edition not yet separately owner-reviewed. Working source: unchanged canonical
-`recipe_db` rows plus reviewed print-only overrides in `output/compact-print-20261204-R006/print-overrides.json`.
-Current paths/hashes: `output/compact-print-20261204-R006/final-renders.json`.
-Current full pack: `output/compact-print-20261204-R006/Recipe-print-R006.zip` (937 PDFs).
-Existing 931 Nextcloud destinations retained; six previously unlinked rows stay local.
-Previous editions, including the owner-shown R005 pack, remain unchanged.
+Document family: `RECIPE-PRINT-LIBRARY`. Current revision: **R007**, 2026-12-06 UTC
+(2026-12-06 Europe/Kyiv). Status: published under the owner's implementation and
+category-book instructions; final edition not separately owner-reviewed.
+Working source: canonical `recipe_db` rows plus print-only overrides and local
+book generator. Current receipts: `output/category-books-20261206-R007/`.
+Current individual PDFs: `final-renders.json` and `Recipe-print-R007.zip` (940 PDFs).
+Current category books: `books/books-manifest.json`; eight books with integrated
+contents, eight separate contents, plus CSV indexes and print instructions in
+`Книги рецептів — R007.zip`. All 934 existing individual destinations/URLs retained;
+six unlinked individual pairs remain local and are included in the category books.
+Owned folder: https://nextcloud.csc-ua.tech/index.php/apps/files/?dir=/Documents/Recipe
+Previous editions, including R006 and the owner-shown R005, remain unchanged locally.
 
 ## R001 — readable print and source-checked newest ingredients
 
@@ -412,3 +416,93 @@ validation receipts, local/remote original archives, publication journal and DB 
 `release-artifacts.json` binds delivered artifacts by filename/size/SHA256.
 `Recipe-print-R006.zip`: **47527b95b124a84210b5a2a1e3fab8d4deca9d99afe625ce0bbc48bf9d417978**; `publication-and-review-status.csv` and
 `over-two-pages.csv` are included. Single current pointer above; R005 retained intact.
+
+## R007 — category books and natural ingredient wrapping
+
+2026-12-06 Europe/Kyiv / UTC. Baseline: R006
+`output/compact-print-20261204-R006/Recipe-print-R006.zip`, SHA256
+`47527b95b124a84210b5a2a1e3fab8d4deca9d99afe625ce0bbc48bf9d417978`.
+Fresh source snapshot contains 940 rows (three new since R006); verified pg_dump and
+original local/remote archives precede writes. This is the working/published print
+edition, not an independently owner-approved or completely source-verified cookbook.
+
+Owner feedback implemented: ingredient notes follow the name in parentheses in the
+same paragraph; source newlines/whitespace collapse and layout wraps only when the
+column fills. Component headings stay separate. Actual recipe 1031, shown in the
+owner's screenshot, now fits two pages with the acid alternative, cream fat content
+and cold mascarpone flowing inline at 16 pt. All ingredient words, amounts and units
+are retained exactly apart from whitespace/parentheses. Three new promotional titles
+shortened for print only; all canonical title/description/ingredients/steps/raw source
+fields remain unchanged. Individual DOCX/PDF paths and updated_at are the only DB changes.
+
+Each of 8 populated categories has an A4 book, contents at the front, visible continuous
+page numbering including the contents, Ukrainian alphabetical order and PDF bookmarks.
+The contents gives dish name 16 pt, recorded author/channel 14 pt and first page 16 pt.
+Author is unavailable for 814 imports; their label is «Не вказаний». The 126 recorded video
+channels are credited as source channels, not invented personal authors. OneDrive labels,
+Word metadata and heuristic title matches are not authorship evidence. Four bilingual
+Korean names use their supplied Latin brands; one decorative unsupported avocado emoji
+is omitted from print. The exact recorded channel remains in the source-bound manifest.
+Missing font glyphs fail before export. Duplicate recipe variants remain separate.
+
+| Category | Recipes | Contents pages | Book pages |
+| --- | ---: | ---: | ---: |
+| Випічка | 120 | 6 | 210 |
+| Десерти | 335 | 16 | 571 |
+| Другі страви | 236 | 12 | 348 |
+| Закуски | 109 | 6 | 163 |
+| Інше | 61 | 4 | 83 |
+| Напої | 6 | 1 | 7 |
+| Перші страви | 16 | 1 | 23 |
+| Салати | 57 | 3 | 85 |
+
+Final layout: 902 recipes on 1–2 pages; 38 long exceptions, listed in `over-two-pages.csv`.
+All ingredients 16 pt; 893 recipes retain 16 pt prose, 47 use 14 pt prose. Recipe pages 1441;
+books 1490 pages including 49 contents pages. Comparable 937 R006 recipes: 1500→
+1435 pages; 0 page regressions. No ingredient, photo or genuine preparation
+instruction omitted to enforce a page limit. Photo width remains 4.05 in.
+
+Validation: 68 tests with book dependencies; standard environment 63 passed / 1 optional
+module skipped, optional book module 5 passed. All 940 DOCX ingredient words, notes,
+amounts and units compared against original files; all DOCX ingredient runs 16 pt.
+Actual PDF ingredient regions in all 47 compact-prose files separately confirmed 16 pt.
+All 940 PDFs nonempty with alphabetic text minimum 14 pt; 736 photo occurrences retain exact
+bytes and dimensions. All 430 QR decoded from actual individual PDFs. Every book source
+page has identical extracted text/image data after adding its number; all 940 entries
+appear once in the correct category at the exact offset, all1490 page stamps verified
+and clear of source text. ZIP CRC passed. Physical printing/scanning not performed.
+A checker expecting a trailing newline was corrected from actual PDF extraction;
+legacy range relocation in the checker was replaced by exact amount/unit comparison
+for this format-only edition. Source/render hashes reverified before reusing 607
+completed checks; no failed content checks treated as successful or files silently edited.
+
+Publication: 934 existing individual DOCX/PDF pairs replaced with If-Match, preserved
+filenames/URLs, remote baseline backup and SHA256 readback. Six unlinked individual
+pairs remain local. Eight book PDFs, eight standalone contents PDFs and the category
+ZIP added to existing owned folders with If-None-Match and SHA256 readback. No shares,
+service restart/deployment, n8n activation or messages. Print each full book directly:
+its contents is already included; do not prepend the separate contents a second time.
+
+Local-model delegation: Miledy explicit CPU qwen3-coder:30b, 69 prompt + 378 completion =
+447 tokens. Bounded page-offset draft DISCARDED because booleans were accepted as ints
+against the contract. No rejected output applied; strict primary implementation tested.
+No further lexical retry after R006 quality failures. Markiz converted, assembled,
+verified and published documents. GPU NVML mismatch observed; no driver, service,
+other model, default or schedule changed. No savings percentage claimed.
+
+Source-review scope stays 50 complete written ingredient lists; 890 remain open.
+Recipe 335 has a pre-existing structured quantity/source-range-note conflict and is
+explicitly queued for source verification; this formatting revision does not approve
+that quantity. Video evidence and full semantic review are not implied by formatting.
+Root N10 IMPORT_LOG/lesson/gitlink handoff remains pending while the other session's
+GBEF branch/owner PORT_REGISTRY changes occupy the root checkout. Private append drafts
+preserve the handoff; Recipe PR/merge is independent.
+
+Artifacts and exact hashes are bound by `release-artifacts.json`, `final-renders.json`
+and `books/books-manifest.json`. Current individual pack `Recipe-print-R007.zip`:
+**503eeb23bbd116aea6603ca36d78b9ddada243844a6f27b8b9cd9a2016810d16**. Category pack `Книги рецептів — R007.zip`:
+**27c846cfeabf35cf4104aac4f7a1117c6521523a7d80b316f1104c4df8f17c5a**. Source, generation-code bindings, backups, model receipts, font/word/QR
+checks, footer proof, remote publication journals and DB readback remain in the private
+R007 directory. Earlier R006 delivered bytes retained unchanged.
+
+Implementation: [Recipe PR #9](https://github.com/OleksiiSnikhovskyi/Recipe/pull/9).

@@ -470,7 +470,9 @@ def generate_docx(recipe: Dict[str, Any], body_font_pt: int = 16) -> bytes:
             if component and isinstance(item, dict) and not item.get("component"):
                 notes = ""
             row = table.add_row().cells
-            row[0].text = str(name or "") + (f"\n{notes}" if notes else "")
+            label = re.sub(r"\s+", " ", str(name or "")).strip()
+            note = re.sub(r"\s+", " ", str(notes or "")).strip()
+            row[0].text = label + (f" ({note})" if note else "")
             amount = "не вказано" if quantity is None and not unit else str(quantity) if quantity is not None else ""
             row[1].text = " ".join(part for part in (amount, str(unit or "")) if part)
         content_width = (section.page_width - section.left_margin - section.right_margin) / Inches(1)
