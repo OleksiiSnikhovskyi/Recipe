@@ -1,62 +1,67 @@
-# Private www.csc.ua/recipe deployment
+# www.csc.ua/recipe — free email-code access
 
-The owner selected self-hosting with the address retained, rather than a redirect
-to Sites (2026-12-06). This is an unpaid personal collection, not a commercial CSC
-identity or billing service. The login follows the existing NA10 operating-note
-instruction to reuse TOR12_IMS authentication: identical Argon2 primitives, opaque
-tokens stored by hash, idle/absolute expiry, account locks and revocation. It does
-not replace Microsoft Entra for commercial products. No public registration or
-password recovery endpoint is provided; account administration is local only.
+Owner decision, 2026-12-06: keep the address on the owner's server. Registration
+is open to **anyone with a verified email**, superseding the initial friends-only
+and password-login proposals. There is no website password, invitation list,
+subscription or new paid provider. The separate native Sites R001 retains its
+existing private sharing settings.
 
-Source: `server/private_site/`. The copied security.py is byte-identical to
-`EU4Reconstruction/TOR12_IMS/app/security.py`; provenance SHA is recorded in the
-private release receipt. Auth data is a separate protected SQLite database; the
-recipe catalogue is a reviewed, read-only export. Recipe DB is never connected.
+A visitor enters email, receives a six-digit code, then enters the code. A UUID
+account is created only after successful verification. The code expires after ten
+minutes, has five attempts, is single-use and is invalidated by a replacement.
+Only its keyed HMAC is stored; neither code nor SMTP password enters application
+logs or HTTP responses. SMTP uses the existing CSC mail server, authenticated TLS
+on127.0.0.1:465 with verified peer mail.csc.ua. Runtime configuration and OTP key
+are protected files outside the source and package.
 
-The prepared first-install package and the single root command are recorded in
-`output/domain-entry-20261206/deployment-ready.json`. Run on **Markiz**:
+Limits:60 seconds between requests,5 per email/hour,20 per client/hour,500 total
+per hour; verification60 per client/hour. Cookies are Secure/HttpOnly/SameSite=Strict
+and scoped to /recipe/. Opaque hashed sessions reuse the reviewed IMS pattern,
+with30-minute idle and8-hour absolute expiry. Auth state is separate SQLite;
+the recipe database is never connected. This unpaid collection does not replace
+Entra or shared CSC billing identity for commercial services.
+
+All recipe HTML/JSON/JS/CSS/photos use one authenticated gate. Only the login form
+and its limited assets are public. The installer keeps existing Caddy blocks,
+adds the exact www.csc.ua /recipe boundary, and binds Gunicorn to loopback8138.
+
+## Installation on Markiz
+
+The reviewed command is:
 
 ```bash
 sudo bash /mnt/raid0/NA10/Recipe/output/domain-entry-20261206/install.sh
 ```
 
-The local terminal asks for sudo, then a recipe-owner username and a password
-(12–256 characters), with confirmation. No passwords are placed in command
-arguments, files, source or logs. The agent has no passwordless sudo, so deployment
-is not active until the owner runs this command successfully.
+The local terminal asks for an **existing CSC sending mailbox**, its SMTP password,
+and an email for the delivery/login check. These are entered locally, never in
+chat. No mailbox is created automatically. SMTP TLS/authentication is checked
+before creating the service. The installer then sends a requested login code;
+enter that code locally to verify actual delivery, catalogue access and logout.
+Website visitors need only their own email and the code, never SMTP credentials.
 
-Installer gates: exact package and active-config SHA256; first-install targets must
-be absent; expected loopback port free; live Caddy JSON must match its file with
-the **running service environment**. No referenced secrets are printed. Full Caddy
-file/imports/API snapshot are backed up in root-only `/var/backups/recipe-site-*`.
-The full candidate is validated before changing the persistent configuration.
+The agent cannot run sudo without a local owner action. Until installation passes,
+www.csc.ua/recipe is not claimed live and real mail delivery is not claimed tested.
 
-Installation is offline from hash-locked wheels into an isolated venv, with an
-unprivileged service account and a loopback-only Gunicorn listener on8138. Only
-`www.csc.ua` is added. All /recipe bytes pass through the authenticated app;
-neither JSON nor media has a public file_server alias. Existing site blocks/imports
-are retained. Caddy obtains trusted HTTPS using the existing DNS record.
+Integrity gates: installer/package/current-config SHA256, hash-locked offline
+wheels, full manifest, archive path checks, unoccupied targets/port, matching live
+Caddy JSON and files. Root-only backups preserve config/imports/API before changes.
+Full validation precedes activation; trusted HTTPS,940 recipes, anonymous denial,
+login/logout and unchanged existing services must pass. Rollback refuses to
+clobber concurrent edits. Failed first installs need inspection of the private
+result.json, not a blind rerun. Previous password package R002 is superseded.
 
-Before success, the installer checks anonymous denial, owner login,940recipes,
-logout revocation, unchanged company/apex/Nextcloud responses and other imports.
-On failure it restores the prior configuration only when no concurrent operator
-change is detected. Otherwise it leaves a manual-reconciliation receipt rather
-than overwrite another deployment. New account state is preserved, not deleted.
-Do not blindly rerun a failed first install: inspect its private result.json.
-
-After a successful install, add/reset a friend or revoke access locally:
+To revoke an existing email account, run locally:
 
 ```bash
-sudo recipe-site-user set-user friend1
-sudo recipe-site-user disable-user friend1
+sudo recipe-site-user disable-user reader@example.com
 ```
 
-Account changes first take a consistent SQLite backup. Password reset and account
-disable revoke existing sessions. Cookies are Secure/HttpOnly/SameSite=Strict and
-limited to /recipe/; idle limit30minutes, absolute limit8hours. Existing Sites
-viewer permissions do not automatically create local accounts, and Nextcloud
-folder permissions remain separate. No messages or invitations are sent.
+This takes a consistent SQLite backup first and revokes sessions. Nextcloud
+permissions remain separate; email verification does not grant access to private
+Nextcloud PDF folders. Runtime email delivery is transactional, requested by the
+visitor. Agent tests use only local fake SMTP and do not send external mail.
 
-The registry row for127.0.0.1:8138 and N10 handoff are staged privately because
-the root checkout is occupied by another session. Record the port ACTIVE only
-after live acceptance passes. The Sites edition remains available independently.
+The root N10 checkout is occupied by another session. Its gitlink, execution-log
+entry and port8138 reservation remain private pending handoff; mark ACTIVE only
+after successful live acceptance.

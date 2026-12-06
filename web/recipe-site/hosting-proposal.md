@@ -6,9 +6,10 @@ Prepared implementation: deployment/private-site/README.md. All recipe HTML,
 JSON and images share the application auth gate. Installer and offline package
 are tested; Linux sudo requires a local owner action before live activation.
 
-Requested audience: owner and specifically admitted friends. The completed Site
-uses Sites authentication and an owner-private access policy. External viewers
-can be added by the owner through Site sharing; no visitors were invited by an agent.
+Latest self-hosted audience decision, 2026-12-06: anyone with a verified email,
+free registration through an emailed one-time code. The earlier owner/friends
+restriction and password candidate are superseded. Native Sites R001 remains
+owner-private independently; its audience has not been changed.
 
 Observed 2026-12-06 UTC: www.csc.ua resolves to 46.30.166.72, but HTTPS ends with
 a TLS alert; csc.ua returns 301 to https://csc-ua.tech/. No DNS, certificates or

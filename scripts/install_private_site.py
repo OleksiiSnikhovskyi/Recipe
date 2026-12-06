@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Root-only, checksum-bound first deployment of the private /recipe catalogue.
 
-No downloads, shared credentials, Sites bypass tokens or public catalogue copies.
-Run locally with sudo; account passwords never enter argv or files.
+No downloads, Sites bypass tokens, website passwords or public catalogue copies.
+Run locally with sudo; SMTP credentials never enter argv, logs or source.
 """
 import argparse
 from contextlib import contextmanager
@@ -18,6 +18,7 @@ import os
 from pathlib import Path, PurePosixPath
 import pwd
 import re
+import runpy
 import shutil
 import socket
 import stat
@@ -228,10 +229,17 @@ def deploy(args):
     candidate.write_bytes(baseline[ACTIVE] + b'\n' + snippet)
     run(['caddy', 'validate', '--config', str(candidate), '--adapter', 'caddyfile'], env=service_env)
     candidate_config = adapt(candidate)
-    username = input('Логін власника рецептів (латинські літери/цифри, від 3 символів): ').strip()
-    password = getpass.getpass('Пароль власника рецептів (від 12 символів): ')
-    if password != getpass.getpass('Повторіть пароль: ') or not 12 <= len(password) <= 256 or not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9_.-]{2,63}', username):
-        raise InstallError('ACCOUNT_INPUT_INVALID_NOT_APPLIED')
+    smtp_user = input('E-mail наявної скриньки CSC для надсилання кодів: ').strip().casefold()
+    smtp_password = getpass.getpass('SMTP-пароль цієї скриньки (тільки локально): ')
+    verification_email = input('Ваш e-mail для перевірки доставки та входу: ').strip()
+    if not re.fullmatch(r'[A-Za-z0-9_.+-]+@csc\.ua', smtp_user) or not smtp_password or len(smtp_password) > 1024 or not re.fullmatch(r'[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+', verification_email):
+        raise InstallError('SMTP_ACCOUNT_INPUT_INVALID_NOT_APPLIED')
+    smtp_config = {'connect_host': '127.0.0.1', 'tls_hostname': 'mail.csc.ua', 'port': 465,
+                   'username': smtp_user, 'password': smtp_password, 'sender': smtp_user}
+    # Verify TLS/AUTH before creating any application account, service or webroot.
+    mailer = runpy.run_path(str(staging / 'server/private_site/mailer.py'))
+    with mailer['smtp_login'](smtp_config) as smtp_client:
+        smtp_client.noop()
     new_main = baseline[ACTIVE] + b'\n# Private Recipe catalogue\nimport /etc/caddy/recipe-site.caddy\n'
     wrote_main = False
     started = False
@@ -253,7 +261,7 @@ def deploy(args):
         run([python, '-m', 'pip', '--isolated', 'install', '--no-index', '--require-hashes', '--find-links', str(release / 'wheels'), '-r', str(release / 'requirements.lock')])
         STATE.mkdir(mode=0o700)
         env = {'PATH': os.defpath, 'PYTHONPATH': str(release / 'server'), 'PYTHONDONTWRITEBYTECODE': '1'}
-        payload = json.dumps({'database': str(STATE / 'auth.sqlite3'), 'username': username, 'password': password}).encode()
+        payload = json.dumps({'database': str(STATE / 'auth.sqlite3'), 'smtp': smtp_config}).encode()
         run([python, '-m', 'private_site.bootstrap'], env=env, input_data=payload)
         del payload
         for path in [STATE, *STATE.iterdir()]:
@@ -292,7 +300,7 @@ def deploy(args):
         for attempt in range(60):
             try:
                 code, _, body = http(SITE + '/recipe/')
-                if code == 200 and 'Приватна колекція'.encode() in body:
+                if code == 200 and 'Безкоштовний доступ'.encode() in body:
                     break
             except OSError:
                 pass
@@ -302,10 +310,20 @@ def deploy(args):
         for endpoint in ('data/recipes.json', 'assets/DejaVuSans.ttf', 'index.html'):
             if http(SITE + '/recipe/' + endpoint)[0] != 401:
                 raise InstallError('ANONYMOUS_CATALOG_GATE_FAILED')
-        request_body = json.dumps({'username': username, 'password': password}).encode()
-        code, headers, _ = http(SITE + '/recipe/_auth/login', request_body, {'Origin': SITE, 'Content-Type': 'application/json'})
-        if code != 200:
-            raise InstallError('OWNER_LOGIN_PROBE_FAILED')
+        request_body = json.dumps({'email': verification_email}).encode()
+        code, _, request_response = http(SITE + '/recipe/_auth/request-code', request_body, {'Origin': SITE, 'Content-Type': 'application/json'})
+        if code != 202:
+            raise InstallError('CODE_EMAIL_DELIVERY_REQUEST_FAILED')
+        challenge = json.loads(request_response)['challenge_id']
+        for attempt in range(3):
+            email_code = getpass.getpass('Код із листа для перевірки входу: ').strip()
+            request_body = json.dumps({'challenge_id': challenge, 'code': email_code}).encode()
+            code, headers, _ = http(SITE + '/recipe/_auth/verify-code', request_body, {'Origin': SITE, 'Content-Type': 'application/json'})
+            if code == 200:
+                break
+            print('Код не прийнято. Перевірте останній лист.', flush=True)
+        else:
+            raise InstallError('EMAIL_CODE_LOGIN_PROBE_FAILED')
         cookie = SimpleCookie()
         cookie.load(headers['set-cookie'])
         token = cookie['__Secure-recipe_session'].value
@@ -321,12 +339,12 @@ def deploy(args):
         for source, value in baseline.items():
             if source != ACTIVE and source.read_bytes() != value:
                 raise InstallError('UNRELATED_IMPORT_CHANGED')
-        result = {'status': 'DEPLOYED', 'url': SITE + '/recipe/', 'recipes': manifest['recipes'], 'account_password_logged': False,
+        result = {'status': 'DEPLOYED', 'url': SITE + '/recipe/', 'recipes': manifest['recipes'], 'smtp_password_or_email_code_logged': False,
                   'package_sha256': args.package_sha256, 'caddy_before_sha256': args.expected_config_sha256,
                   'caddy_after_sha256': digest(new_main), 'trusted_tls': True, 'anonymous_denied': True,
-                  'owner_login_and_logout_verified': True, 'existing_services_unchanged': True, 'commands': events}
+                  'email_code_delivery_login_logout_verified': True, 'existing_services_unchanged': True, 'commands': events}
         (backup / 'result.json').write_text(json.dumps(result, indent=2))
-        print('Готово: https://www.csc.ua/recipe/ — приватний вхід перевірено.')
+        print('Готово: https://www.csc.ua/recipe/ — вхід за e-mail-кодом перевірено.')
         print('Резервна копія та журнал: ' + str(backup))
     except BaseException:
         # Never overwrite a concurrent operator's file, imports or active API config.

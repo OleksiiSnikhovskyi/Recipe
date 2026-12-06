@@ -34,10 +34,11 @@ def main():
         temporary = Path(temp)
         database = temporary / 'auth.sqlite3'
         store.initialize(database)
-        store.set_user(database, 'qa-reader', 'Fixture-only-Password-2026')
-        env = {'PATH': os.defpath, 'PYTHONPATH': str(ROOT / 'server'), 'PYTHONDONTWRITEBYTECODE': '1',
+        factory = temporary / 'qa_factory.py'
+        factory.write_text("import json,secrets\nfrom pathlib import Path\nfrom private_site.app import create_app as app_factory\ndef fake_mailer(email,code):\n    Path(__file__).with_name('outbox.json').write_text(json.dumps({'code':code}))\ndef create_app():\n    return app_factory({'OTP_KEY':b'k'*32,'MAILER':fake_mailer})\n")
+        env = {'PATH': os.defpath, 'PYTHONPATH': str(temporary) + os.pathsep + str(ROOT / 'server'), 'PYTHONDONTWRITEBYTECODE': '1',
                'RECIPE_AUTH_DATABASE': str(database), 'RECIPE_CATALOG': str(args.catalog.resolve())}
-        commands = [[str(Path(sys.executable).parent / 'gunicorn'), '--config', '/dev/null', '--no-control-socket', '--bind', '127.0.0.1:' + str(backend_port), '--workers', '2', '--threads', '2', '--log-level', 'warning', 'private_site.app:create_app()']]
+        commands = [[str(Path(sys.executable).parent / 'gunicorn'), '--config', '/dev/null', '--no-control-socket', '--bind', '127.0.0.1:' + str(backend_port), '--workers', '2', '--threads', '2', '--log-level', 'warning', 'qa_factory:create_app()']]
         caddy = (ROOT / 'deployment/private-site/www-recipe.caddy').read_text().replace('www.csc.ua {', f'http://www.csc.ua:{proxy_port} {{\n    bind 127.0.0.1').replace('127.0.0.1:8138', '127.0.0.1:' + str(backend_port))
         config = temporary / 'Caddyfile'
         config.write_text('{\n    admin off\n    auto_https off\n}\n' + caddy)
@@ -68,7 +69,7 @@ def main():
                 elif case['path'] == '/recipe':
                     assert code == 308 and response_headers['location'] == '/recipe/'
                 elif case['path'] == '/recipe/':
-                    assert code == 200 and 'Приватна колекція'.encode() in body
+                    assert code == 200 and 'Безкоштовний доступ'.encode() in body
                 else:
                     assert code == 401
             for asset in ('data/recipes.json', 'assets/DejaVuSans.ttf', 'index.html', 'app.js'):
@@ -76,8 +77,13 @@ def main():
             spoofed = {**headers, 'X-Authenticated-User': 'owner', 'Authorization': 'Basic fixture', 'Cookie': '__Secure-recipe_session=fixture'}
             assert http(base + '/recipe/data/recipes.json', headers=spoofed)[0] == 401
             login_headers = {**headers, 'Origin': 'https://www.csc.ua', 'Content-Type': 'application/json', 'X-Recipe-Client-IP': 'spoofed-client'}
-            body = json.dumps({'username': 'qa-reader', 'password': 'Fixture-only-Password-2026'}).encode()
-            code, response_headers, _ = http(base + '/recipe/_auth/login', body, login_headers)
+            body = json.dumps({'email': 'reader@example.com'}).encode()
+            code, _, response = http(base + '/recipe/_auth/request-code', body, login_headers)
+            assert code == 202
+            challenge = json.loads(response)['challenge_id']
+            delivered = json.loads((temporary / 'outbox.json').read_text())['code']
+            body = json.dumps({'challenge_id': challenge, 'code': delivered}).encode()
+            code, response_headers, _ = http(base + '/recipe/_auth/verify-code', body, login_headers)
             assert code == 200
             with store.connect(database) as db:
                 ip = db.execute('SELECT client_hash FROM attempts').fetchone()[0]

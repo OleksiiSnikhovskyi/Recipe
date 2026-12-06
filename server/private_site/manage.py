@@ -1,6 +1,5 @@
-"""Local account administration. Passwords are read only from the terminal."""
+"""Local access revocation; no website passwords or account creation."""
 import argparse
-import getpass
 import os
 import pwd
 import sqlite3
@@ -27,16 +26,11 @@ def backup_database(database):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('operation', choices=['set-user', 'disable-user'])
-    parser.add_argument('username')
+    parser.add_argument('operation', choices=['disable-user'])
+    parser.add_argument('email')
     parser.add_argument('--database', type=Path, default=Path(os.environ.get('RECIPE_AUTH_DATABASE', '/var/lib/recipe-site/auth.sqlite3')))
     args = parser.parse_args()
     os.umask(0o077)
-    password = None
-    if args.operation == 'set-user':
-        password = getpass.getpass('Новий пароль (щонайменше 12 символів): ')
-        if password != getpass.getpass('Повторіть пароль: '):
-            raise SystemExit('Паролі не збігаються; змін не зроблено.')
     if os.geteuid() == 0:
         account = pwd.getpwnam('recipe-site')
         os.setgroups([])
@@ -45,11 +39,9 @@ def main():
     # Consistent SQLite backup before changing a production account or sessions.
     backup_database(args.database)
     if args.operation == 'disable-user':
-        store.disable_user(args.database, args.username)
+        store.disable_user(args.database, args.email)
         print('Доступ облікового запису й усі його сесії вимкнено.')
         return
-    store.set_user(args.database, args.username, password)
-    print('Обліковий запис готовий; старі сесії відкликано.')
 
 
 if __name__ == '__main__':
