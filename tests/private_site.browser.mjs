@@ -1,0 +1,37 @@
+import assert from 'node:assert/strict';
+import { spawn, execFileSync } from 'node:child_process';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import path from 'node:path';
+import os from 'node:os';
+const temporary=await mkdtemp(path.join(os.tmpdir(),'recipe-private-qa-'));
+const pause=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+execFileSync('openssl',['req','-x509','-newkey','rsa:2048','-nodes','-days','1','-subj','/CN=127.0.0.1','-addext','subjectAltName=IP:127.0.0.1','-keyout',temporary+'/key.pem','-out',temporary+'/cert.pem'],{stdio:'ignore'});
+const server=spawn(process.argv[2],[path.join(import.meta.dirname,'private_site_probe_server.py'),path.resolve(process.argv[3]),temporary],{stdio:['ignore','pipe','pipe']});
+let browser,ws;const pending=new Map();let sequence=0;const exceptions=[];
+try{
+  const origin=await new Promise((resolve,reject)=>{let output='';server.stdout.on('data',chunk=>{output+=chunk;const line=output.split('\n')[0];try{resolve(JSON.parse(line).origin);}catch{}});server.on('exit',code=>reject(Error('TLS fixture stopped: '+code)));});
+  browser=spawn('/usr/bin/google-chrome',['--headless=new','--no-sandbox','--disable-gpu','--ignore-certificate-errors','--no-first-run','--no-default-browser-check','--remote-debugging-port=0','--user-data-dir='+temporary+'/profile','about:blank'],{stdio:'ignore'});
+  let port;for(let i=0;i<80;i++){try{port=(await readFile(temporary+'/profile/DevToolsActivePort','utf8')).split('\n')[0];break;}catch{await pause(100);}}assert.ok(port);
+  const targets=await(await fetch('http://127.0.0.1:'+port+'/json/list')).json();ws=new WebSocket(targets.find(t=>t.type==='page').webSocketDebuggerUrl);await new Promise(resolve=>ws.addEventListener('open',resolve,{once:true}));
+  ws.addEventListener('message',event=>{const m=JSON.parse(event.data);if(m.id){const h=pending.get(m.id);pending.delete(m.id);m.error?h.reject(m.error):h.resolve(m.result);}else if(m.method==='Runtime.exceptionThrown')exceptions.push(m.params.exceptionDetails.text);});
+  const send=(method,params={})=>new Promise((resolve,reject)=>{const id=++sequence;pending.set(id,{resolve,reject});ws.send(JSON.stringify({id,method,params}));});
+  const evaluate=async expression=>{const value=await send('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:true});assert.ok(!value.exceptionDetails,JSON.stringify(value.exceptionDetails));return value.result.value;};
+  const waitFor=async expression=>{for(let i=0;i<120;i++){try{if(await evaluate(expression))return;}catch{}await pause(100);}throw Error('Timeout: '+expression);};
+  await send('Runtime.enable');await send('Page.enable');await send('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});
+  await send('Page.navigate',{url:origin+'/recipe/'});await waitFor('!!document.querySelector("#login-form")');
+  assert.equal(await evaluate('document.body.textContent.includes("940")'),false);
+  assert.equal(await evaluate('fetch("/recipe/data/recipes.json").then(r=>r.status)'),401);
+  assert.equal(await evaluate('document.documentElement.scrollWidth<=innerWidth'),true);
+  await evaluate('document.querySelector("#username").value="qa-reader";document.querySelector("#password").value="wrong";document.querySelector("#login-form").requestSubmit()');
+  await waitFor('!document.querySelector("#error").hidden');
+  await evaluate('document.querySelector("#password").value="Fixture-only-Password-2026";document.querySelector("#login-form").requestSubmit()');await waitFor('document.querySelectorAll(".card").length===24');
+  assert.equal(await evaluate('location.pathname'),'/recipe/');assert.equal(await evaluate('fetch("/recipe/data/recipes.json").then(r=>r.json()).then(v=>v.recipes.length)'),940);
+  assert.equal(await evaluate('document.cookie.includes("recipe_session")'),false,'Session cookie is HttpOnly');
+  await evaluate('document.querySelector("#search").value="маскарпоне";document.querySelector("#search").dispatchEvent(new Event("input"))');assert.ok(await evaluate('document.querySelectorAll(".card").length>0'));
+  assert.equal(await evaluate('document.documentElement.scrollWidth<=innerWidth'),true);
+  await evaluate('[...document.querySelectorAll("button")].find(b=>b.textContent==="Вийти").click()');await waitFor('!!document.querySelector("#login-form")');
+  assert.equal(await evaluate('fetch("/recipe/data/recipes.json").then(r=>r.status)'),401);
+  assert.equal(exceptions.length,0);
+  const screenshot=await send('Page.captureScreenshot',{format:'png'});const evidence=path.resolve(process.argv[4]);await writeFile(evidence+'.png',Buffer.from(screenshot.data,'base64'));
+  const result={passed:true,real_tls_browser_login:true,mobile_390px:true,wrong_password_denied:true,private_json_denied_before_and_after_login:true,logged_in_recipes:940,search:true,logout:true,http_only_cookie:true,path_stays_recipe:true,console_exceptions:exceptions};await writeFile(evidence+'.json',JSON.stringify(result,null,2));console.log(JSON.stringify(result));
+}finally{ws?.close();browser?.kill('SIGTERM');server.kill('SIGTERM');await pause(400);await rm(temporary,{recursive:true,force:true,maxRetries:4,retryDelay:250});}

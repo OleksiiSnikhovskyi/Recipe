@@ -1,11 +1,4 @@
-# REVIEW ONLY. Not installed or activated.
-# Entry point redirects; the address bar changes to the protected Sites origin.
-www.csc.ua {
-    @recipe path /recipe /recipe/*
-    handle @recipe {
-        redir https://csc-recipes-library.azurefloat5.chatgpt.site/ 302
-    }
-    handle {
-        redir https://csc-ua.tech{uri} 308
-    }
-}
+# SUPERSEDED. The owner selected an unchanged www.csc.ua/recipe address.
+# Do not install the old redirect example. Its R001 form remains in Git history.
+# Current authenticated route: deployment/private-site/www-recipe.caddy
+# Root deployment and account setup: deployment/private-site/README.md

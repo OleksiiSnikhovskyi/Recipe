@@ -1,6 +1,7 @@
 # Recipe website — cumulative revision log
 
-Family: RECIPE-WEBSITE. Current revision: R001, 2026-12-06 Europe/Kyiv / UTC.
+Family: RECIPE-WEBSITE. Current published revision: R001 (Sites). R002 self-hosted candidate prepared,
+2026-12-06 Europe/Kyiv / UTC; activation awaits local owner sudo.
 Status: published, owner-private; owner design acceptance not yet recorded.
 Working source: web/recipe-site/ plus scripts/export_recipe_site.py.
 Live URL: https://csc-recipes-library.azurefloat5.chatgpt.site
@@ -64,3 +65,67 @@ resolved through the approved escalated network route; same Site ID reused.
 
 Root N10 handoff/gitlink remains pending because another session's GBEF branch and
 PORT_REGISTRY edit occupy the root checkout. Private append draft retained in output/sites/.
+
+## R002 — exact www.csc.ua/recipe address with private login (prepared)
+
+2026-12-06 UTC / Europe/Kyiv. Status: READY_OWNER_ROOT_INSTALL, not live.
+Owner explicitly authorized deployment and selected keeping www.csc.ua/recipe
+in the browser, rather than redirecting to Sites. No further deployment approval
+is required. OS sudo requires a local password, unavailable to the agent.
+
+Baseline: unchanged R001 Site source 882ff35a6f1e873a9354d1708c9481b14566ba0a
+and its R007 catalogue, 940 recipes. The existing Sites publication remains private
+and available. No recipe DB content, print files or Sites access policy changed.
+
+Prepared an authenticated read-only server for the unpaid personal collection,
+following the approved TOR12_IMS login implementation. Security primitives copied
+byte-for-byte (provenance in private receipt), Argon2 passwords, hashed opaque
+sessions, 30 minute idle  / 8 hour absolute expiry, account/IP limits, Secure/HttpOnly/
+Strict cookies scoped to /recipe/, same-origin JSON checks, revocation and separate
+immutable account IDs. No public registration, recovery, browser account admin or
+billing integration. The paid-service Entra boundary is unchanged. Local CLI owner
+administration takes a consistent SQLite backup before each account change.
+
+Every HTML/JS/CSS/JSON/photo request is gated by the same app. No public static
+alias bypass. Login form and limited login assets alone are anonymous. Authenticated
+responses use no-store and a restrictive CSP. Bind 127.0.0.1:8138 only, isolated
+venv, unprivileged service account and constrained systemd unit. Credentials are
+entered in the local terminal, never command arguments/files/logs/chat. The initial
+owner account is not pre-created and no password was generated or disclosed.
+
+Root installer is integrity-bound and downloads nothing:12 offline wheels with
+exact hashes, complete package manifest and archive path checks. It refuses stale
+active-config SHA, file/API drift, occupied targets/port or missing running Caddy
+environment. Root-only backups preserve original config/imports and API snapshot.
+Full validation precedes persistent changes; candidate/installed JSON must agree.
+It verifies trusted HTTPS, anonymous denial, owner login/catalog/logout, unchanged
+existing services/imports, and rolls back only when concurrent edits are absent.
+Full privileged validation/ACME/service activation has not yet run.
+
+Verification: 82 Python tests passed, 1 optional book module skipped (19 focused
+private-auth/installer tests). Real Chrome over disposable TLS: login, wrong-password
+rejection, 940 records, ingredient search, logout, HttpOnly cookie and unchanged
+/recipe/ address, mobile 390 px. Actual Caddy 2.6.2→Gunicorn 27.0.1→Flask 3.1.3 stack:
+JSON/media denial, spoofed identity rejection, proxy-overwritten client IP,
+authenticated catalogue/photo access and cookie revocation. Production untouched.
+The case-boundary probe found ordinary Caddy path matching is case-insensitive;
+a named path_regexp now enforces exact case/boundaries, and all 6 probes passed.
+Unit syntax verified with a staged executable; final executable and Caddy full
+configuration are checked by the root installer. No live HTTPS acceptance claimed.
+
+Local delegation: Miledy CPU qwen3-coder:30b, 58 prompt + 119 completion = 177 tokens;
+KEPT six isolated boundary test cases after contract and actual-proxy checks.
+Architecture, auth, privileged operations and final checks remained primary-agent
+work. No model/default/driver/service changed and no savings percentage claimed.
+
+Artifacts: output/domain-entry-20261206/deployment-ready.json, verification-summary.json,
+release-artifacts.json and release-r002-final/package-receipt.json. Final root input:
+output/domain-entry-20261206/release-r002-final/recipe-private-site.tar.gz;
+SHA256 **5dfa3b7d1d513a2cb6a0786e45255eb6d3c795269454859a7e119b313ba3af69**.
+One reviewed local command: sudo bash /mnt/raid0/NA10/Recipe/output/domain-entry-20261206/install.sh.
+The wrapper pins installer/package/current-Caddy checksums. Earlier candidate
+packages are private intermediate builds, not additional delivered revisions.
+
+Native Sites R001 and old approved print exports remain unchanged. Root N10
+IMPORT_LOG/port-registry/gitlink update remains pending on the other session's
+occupied checkout; private handoff drafts retain the required information.

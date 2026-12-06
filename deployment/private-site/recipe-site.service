@@ -1,0 +1,34 @@
+[Unit]
+Description=Private Recipe catalogue
+After=network.target
+
+[Service]
+User=recipe-site
+Group=recipe-site
+WorkingDirectory=/opt/recipe-site/current/server
+Environment=RECIPE_AUTH_DATABASE=/var/lib/recipe-site/auth.sqlite3
+Environment=RECIPE_CATALOG=/opt/recipe-site/current/dist
+Environment=PYTHONDONTWRITEBYTECODE=1
+UnsetEnvironment=GUNICORN_CMD_ARGS PYTHONPATH
+ExecStart=/opt/recipe-site/current/venv/bin/gunicorn --config /dev/null --no-control-socket --bind 127.0.0.1:8138 --workers 2 --threads 4 --timeout 30 --umask 0077 --log-level warning private_site.app:create_app()
+Restart=on-failure
+RestartSec=5
+StateDirectory=recipe-site
+StateDirectoryMode=0700
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+CapabilityBoundingSet=
+ReadWritePaths=/var/lib/recipe-site
+MemoryMax=768M
+CPUQuota=200%
+
+[Install]
+WantedBy=multi-user.target
