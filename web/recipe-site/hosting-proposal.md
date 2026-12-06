@@ -1,4 +1,10 @@
-# Optional www.csc.ua/recipe entry point — NOT APPLIED
+# Selected private www.csc.ua/recipe deployment — awaiting owner root install
+
+Owner decision2026-12-06: keep www.csc.ua/recipe in the address bar and provide a
+separate protected login. The redirect alternative below was NOT selected.
+Prepared implementation: deployment/private-site/README.md. All recipe HTML,
+JSON and images share the application auth gate. Installer and offline package
+are tested; Linux sudo requires a local owner action before live activation.
 
 Requested audience: owner and specifically admitted friends. The completed Site
 uses Sites authentication and an owner-private access policy. External viewers
@@ -20,7 +26,7 @@ Two hosting choices are distinct:
    An unprotected static file_server or a URL known only to friends is insufficient.
    Do not assume a reverse proxy to the private Sites origin preserves its login.
 
-The adjacent Caddy example implements choice 1 only. It must be reconciled with
-the actual active Caddy configuration, reviewed and explicitly approved before
-installation/reload. Preserve the current main-site routes and take a config
-backup first. It does not change the private Site's audience.
+The adjacent old redirect example is superseded and intentionally non-deployable.
+The current route is deployment/private-site/www-recipe.caddy. The owner already
+authorized deployment; the remaining blocker is OS privilege, not another request
+for deployment approval. Existing Sites audience and main-site routes are preserved.

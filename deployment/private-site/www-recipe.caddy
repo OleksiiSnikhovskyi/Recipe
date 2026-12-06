@@ -1,0 +1,13 @@
+# All catalogue bytes pass through the same authenticated loopback application.
+www.csc.ua {
+    @recipe path_regexp recipe_path ^/recipe(/.*)?$
+    handle @recipe {
+        reverse_proxy 127.0.0.1:8138 {
+            header_up X-Recipe-Client-IP {remote_host}
+            header_up -Authorization
+        }
+    }
+    handle {
+        redir https://csc-ua.tech{uri} 308
+    }
+}
