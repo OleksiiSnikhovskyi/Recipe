@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="uk">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <meta name="description" content="Ваша домашня книга рецептів: улюблені страви, зручний пошук і рецепти для друку.">
+  <title>Recipe — домашня книга рецептів</title>
+  <link rel="icon" href="./assets/recipe.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./styles.css">
+  <script type="module" src="./app.js"></script>
+</head>
+<body>
+  <a class="skip" href="#catalog">До рецептів</a>
+  <header class="header shell">
+    <a class="brand" href="#" aria-label="Recipe, головна"><span class="brand-mark">r</span>Recipe<span class="brand-dot">.</span></a>
+    <nav aria-label="Головне меню"><button id="all-nav" class="nav active" type="button">Усі рецепти</button><button id="favorites-nav" class="nav" type="button">Обране <span id="favorite-count">0</span></button><button id="books-nav" class="nav" type="button" aria-label="Книги для друку"><span class="long-label">Книги для друку</span><span class="compact-label">Книги</span></button></nav>
+    <button id="font-toggle" class="font-button" type="button" aria-pressed="false" title="Збільшити шрифт">А<span>а</span></button>
+  </header>
+  <main>
+    <section class="hero shell" aria-labelledby="hero-title">
+      <div class="hero-copy"><p class="eyebrow">ВАША ДОМАШНЯ КНИГА РЕЦЕПТІВ</p><h1 id="hero-title">Знайоме, улюблене.<br><em>І щось новеньке.</em></h1><p class="hero-description">Зберігайте улюблене, знаходьте потрібне й готуйте із задоволенням. Усі ваші рецепти — в одному місці.</p><a href="#catalog" class="primary">Знайти рецепт</a><p class="collection-count" id="collection-count">Завантажуємо вашу колекцію…</p></div>
+      <div class="hero-visual" id="hero-visual" aria-label="Страва з вашої колекції"><div class="hero-placeholder"></div></div>
+    </section>
+    <section class="catalog shell" id="catalog" aria-labelledby="catalog-title">
+      <div class="section-heading"><div><p class="eyebrow">ГОТУЄМО РАЗОМ</p><h2 id="catalog-title">Що приготуємо сьогодні?</h2></div><p id="result-count" role="status" aria-live="polite"></p></div>
+      <div class="search-row"><label class="search"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"></circle><path d="m16 16 5 5"></path></svg><span class="sr-only">Пошук рецептів</span><input id="search" type="search" placeholder="Назва страви, інгредієнт або канал" autocomplete="off"><button id="clear-search" type="button" hidden aria-label="Очистити пошук">×</button></label><label class="sort"><span class="sr-only">Сортування</span><select id="sort"><option value="newest">Спочатку нові</option><option value="title">За абеткою</option></select><span aria-hidden="true">⌄</span></label></div>
+      <div class="categories" id="categories" role="group" aria-label="Категорії рецептів"></div>
+      <p id="load-error" role="alert" hidden>Не вдалося завантажити рецепти. <button type="button" id="retry">Спробувати ще раз</button></p>
+      <div class="cards" id="cards" aria-label="Список рецептів"></div>
+      <div id="empty" class="empty" hidden><span aria-hidden="true">♧</span><h3>Поки що нічого не знайшли</h3><p id="empty-message">Спробуйте іншу назву або інгредієнт.</p><button id="reset" type="button" class="primary">Показати всі рецепти</button></div>
+      <div class="more"><button class="secondary" id="load-more" type="button" hidden>Показати ще</button></div>
+    </section>
+    <section class="books shell" id="books" aria-labelledby="books-title"><div class="section-heading"><div><p class="eyebrow">ДЛЯ ВАШОЇ КУХНІ</p><h2 id="books-title">Улюблені рецепти — на папері</h2></div></div><p>Книги за категоріями зі змістом і номерами сторінок. Для друку відкрийте повну книгу: зміст уже всередині.</p><div class="book-grid" id="book-grid"></div></section>
+  </main>
+  <footer class="footer shell"><a class="brand" href="#">Recipe<span class="brand-dot">.</span></a><p>Смачні історії починаються вдома.</p><span id="updated"></span></footer>
+  <dialog id="recipe-dialog" aria-labelledby="recipe-title"><button id="close-dialog" type="button" class="close-dialog" aria-label="Закрити рецепт">×</button><article id="recipe-content"></article></dialog>
+</body>
+</html>
