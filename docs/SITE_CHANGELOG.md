@@ -129,3 +129,48 @@ packages are private intermediate builds, not additional delivered revisions.
 Native Sites R001 and old approved print exports remain unchanged. Root N10
 IMPORT_LOG/port-registry/gitlink update remains pending on the other session's
 occupied checkout; private handoff drafts retain the required information.
+
+
+## R003 — free open email-code registration, 2026-12-06, Codex
+
+Baseline: R002 source main b8d2ed89f4ae390110feea576559c769ba56d723, never
+installed. Native Sites R001 remains published and unchanged. Owner explicitly
+changed registration to anyone with verified email; password/friends-only R002
+is superseded, with originals preserved in Git and private release artifacts.
+
+Replaced username/password setup and UI with email → six-digit emailed code →
+automatic UUID account/session. Added authenticated CSC SMTP over verified TLS,
+keyed code hashes,10-minute expiry,5attempts, single-use/replacement invalidation,
+request/verification limits. All catalogue/assets remain gated; secure opaque
+sessions, expiry, revocation, backup-before-admin-change and CSRF remain. Removed
+unused Argon2 dependency/copied password module and its scoped whitespace rule.
+No billing, recipe content, print files, Sites audience or live service changed.
+
+Verification:85 Python passed,1 optional module skipped;22 focused auth/installer/
+SMTP cases. Real Chrome over disposable TLS/mobile390px: new email registration,
+wrong code rejection,940records/search/logout/HttpOnly/path preservation. Actual
+local Caddy→Gunicorn:6URL boundaries,anonymous media denial,spoof rejection,
+proxy IP overwrite and session revocation. Actual fake SMTP TLS/AUTH/message
+exchange passed; untrusted certificate/wrong TLS peer rejected. Tests sent no
+external emails. Clean offline venv installation from11 hash-locked wheels and
+packaged application login/catalogue smoke passed;767archive files verified.
+
+Root installer prompts locally for an existing CSC SMTP account and verification
+recipient, validates SMTP before provisioning, then checks real delivery/code/
+catalogue/logout before success. Credentials/code never appear in argv or logs.
+SMTP configuration and OTP key live only in mode600 runtime files. The root entry
+command now pins R003 and refuses changed installer/package/current Caddy hashes.
+Its backup/config-drift/rollback safeguards remain. Actual root install/live TLS/
+real delivery remain OPEN: sudo requires a local owner action. No live success
+claimed. No website password or SMTP password was generated for the owner.
+
+Local delegation: Miledy CPU qwen3:14b,114prompt+94completion=208tokens, KEPT the
+reviewed email field label; remaining wording candidates reviewed and integrated
+with specific UI actions. Architecture/security/deployment stayed with Codex.
+Receipts: output/email-code-20261206/{model-review,verification-summary,browser,
+proxy-acceptance,deployment-ready}.json and release-r003/package-receipt.json.
+Package SHA256:e483152d6cb5f990be2bd528761533289b8c0c1e4efdb6db702dc07d3654ec3f.
+Installer SHA256:274d9bfc4ade3f63808a6f97ce3d359df2b39a12beea09abe2a86de5648724b0.
+One local command: sudo bash /mnt/raid0/NA10/Recipe/output/domain-entry-20261206/install.sh.
+N10 checkout remains occupied; root IMPORT_LOG/lesson/port/gitlink handoff is
+preserved privately for its owning session.

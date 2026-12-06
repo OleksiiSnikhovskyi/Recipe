@@ -33,7 +33,7 @@ def build(root, catalog, wheels, output):
             raise ValueError('Duplicate package wheel')
         names.add(name.casefold())
         locked.append(f'{name}=={version} --hash=sha256:' + hashlib.sha256(wheel.read_bytes()).hexdigest())
-    if not {'flask', 'argon2-cffi', 'gunicorn'}.issubset(names):
+    if not {'flask', 'email-validator', 'gunicorn'}.issubset(names):
         raise ValueError('Required offline dependencies missing')
     (staging / 'requirements.lock').write_text('\n'.join(sorted(locked, key=str.casefold)) + '\n')
     records = {}
