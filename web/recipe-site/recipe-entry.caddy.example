@@ -1,0 +1,11 @@
+# REVIEW ONLY. Not installed or activated.
+# Entry point redirects; the address bar changes to the protected Sites origin.
+www.csc.ua {
+    @recipe path /recipe /recipe/*
+    handle @recipe {
+        redir https://csc-recipes-library.azurefloat5.chatgpt.site/ 302
+    }
+    handle {
+        redir https://csc-ua.tech{uri} 308
+    }
+}
