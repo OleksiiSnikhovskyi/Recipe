@@ -2,6 +2,32 @@
 
 Операційна інструкція для production-конвеєра Recipe на Markiz.
 
+## Incident checkpoint — 2026-12-30 (Codex)
+
+Owner reported missing new-recipe notifications. Read-only checks found958recipes,
+last created2026-12-16 22:03UTC;5recent failed video rows without recipes and one
+historical failure. Saved WF-02 runs23–29December failed before notification.
+All four local services are healthy. Parser journal identifies20Ollama connect/read
+timeouts at180seconds after16December. Active extract HTTP timeout900seconds does
+not explain the shorter parser timeout. Notification failure alone is not proven;
+failed extraction never reaches the send node.
+
+Miledy is currently reachable and one bounded qwen3:14b request succeeded. Do not
+claim the network outage permanently fixed or Telegram delivery proven. No timeout,
+model default, service, workflow or schedule was changed. A stale gpu.lock references
+a nonexistent PID313056; no model services or Ollama models were active at probe
+preflight. The orphan file was retained; no model evicted. Local review used61tokens.
+
+One recovery candidate is prepared privately at output/notifications-20261230/:
+video_log6454, public YouTube description acquired without a key, DB pg_dump before
+any write. Do not batch-replay. The production webhook would write recipe/documents
+and send the owner a Telegram notification. Auto-review rejected that control replay
+until explicit owner approval; approval was requested and remains pending at this
+checkpoint. No production side effect occurred. After approval, verify pg_restore
+list, check duplicate absence/health, call the existing webhook once, then verify
+processed state, links and send-node result. Ambiguous timeouts require inspection,
+not an automatic retry. Full sensitive n8n exports/execution data were not retrieved.
+
 ## 1. Поточний Режим
 
 Станом на 2026-07-09 проєкт у режимі recovery після блокування YouTube-запитів.
