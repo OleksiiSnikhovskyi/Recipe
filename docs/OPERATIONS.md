@@ -18,15 +18,26 @@ model default, service, workflow or schedule was changed. A stale gpu.lock refer
 a nonexistent PID313056; no model services or Ollama models were active at probe
 preflight. The orphan file was retained; no model evicted. Local review used61tokens.
 
-One recovery candidate is prepared privately at output/notifications-20261230/:
-video_log6454, public YouTube description acquired without a key, DB pg_dump before
-any write. Do not batch-replay. The production webhook would write recipe/documents
-and send the owner a Telegram notification. Auto-review rejected that control replay
-until explicit owner approval; approval was requested and remains pending at this
-checkpoint. No production side effect occurred. After approval, verify pg_restore
-list, check duplicate absence/health, call the existing webhook once, then verify
-processed state, links and send-node result. Ambiguous timeouts require inspection,
-not an automatic retry. Full sensitive n8n exports/execution data were not retrieved.
+The owner subsequently explicitly approved ONE replay with documents and a
+Telegram notification to himself. Backup restore-list verification and duplicate
+absence passed. One call to the existing recipe-extract endpoint returnedHTTP200,
+ok=true,recipe_id1050,telegram_notified=true in66.2seconds. Independently checked:
+959recipes,1050processed=true,video_log6454completed,PDF/DOCX links returnHTTP200
+and correct%PDF/PK signatures. Live graph confirms the Telegram node precedes the
+success response and does not continue on error. Human reading is not confirmed.
+Execution metadata170620 still reported running after the HTTP response; terminal
+execution status is not claimed. Other five failed rows were not replayed. Monitor
+next existing22:00UTC run; no new timer,workflow activation or restart was done.
+
+A separate pre-existing content defect appeared in the control output: ingredient
+extraction included introductory/method sentences (12entries instead of4). Source
+quantities450g flour,200g lard,200g sour cream and unspecified powdered sugar are
+present. This is not the notification outage; keep a scoped parser/1050 correction
+open rather than claiming source-quality completion or replaying the notification.
+Full sensitive n8n exports/execution data were not retrieved. Private receipts:
+output/notifications-20261230/{diagnosis,recovery-result,post-recovery-verification,
+model-review}.json,public source and pre-write dump. Root N10 handoff remains
+pending its occupied checkout.
 
 ## 1. Поточний Режим
 
